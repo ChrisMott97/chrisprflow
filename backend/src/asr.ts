@@ -5,6 +5,12 @@ export interface Segment {
   noSpeechProb: number;
 }
 
+export interface Transcription {
+  segments: Segment[];
+  /** Length of the audio as the provider measured it, in seconds. 0 when not reported. */
+  durationSeconds: number;
+}
+
 export class AsrError extends Error {}
 
 interface AsrEnv {
@@ -24,7 +30,7 @@ export async function transcribe(
   audio: ArrayBuffer,
   contentType: string,
   prompt: string,
-): Promise<Segment[]> {
+): Promise<Transcription> {
   const form = new FormData();
   form.set("file", new Blob([audio], { type: contentType }), `audio.${EXTENSIONS[contentType] ?? "wav"}`);
   form.set("model", "whisper-large-v3-turbo");
@@ -53,8 +59,11 @@ export async function transcribe(
   if (!res.ok) throw new AsrError(`ASR returned status ${res.status}`);
 
   const data = (await res.json().catch(() => null)) as
-    | { segments?: { text: string; no_speech_prob?: number }[] }
+    | { duration?: number; segments?: { text: string; no_speech_prob?: number }[] }
     | null;
   if (!data || !Array.isArray(data.segments)) throw new AsrError("ASR returned an unreadable answer");
-  return data.segments.map((s) => ({ text: s.text, noSpeechProb: s.no_speech_prob ?? 0 }));
+  return {
+    segments: data.segments.map((s) => ({ text: s.text, noSpeechProb: s.no_speech_prob ?? 0 })),
+    durationSeconds: typeof data.duration === "number" && data.duration > 0 ? data.duration : 0,
+  };
 }

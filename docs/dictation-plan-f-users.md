@@ -145,7 +145,25 @@ capped user a Mac token before G2.
 
 ## Status
 
-**F1.** Not started.
+**F1.** Built, partly verified. Branch `worktree-f1-usage`. Two "Also measure" items not done.
+
+- Done: migration `0003_usage.sql`; `src/usage.ts` (`MIN_BILLED_SECONDS = 10`, `billedSeconds`,
+  `saveUsage`); `transcribe` now returns `{ segments, durationSeconds }`; `cleanup` now returns
+  `{ text, inputTokens, outputTokens }`; `dictate.ts` writes the usage row in the same `waitUntil`
+  as history, with its own `.catch`. `scripts/usage.sh [--remote]` prints a table per caller per day.
+- A usage row is also written when Whisper found no speech (the audio reached ASR). Not written
+  when ASR fails (no duration known). Tokens are counted when an answer came back but a guard
+  rejected it, since Anthropic still billed them.
+- If Groq reports no `duration`, `audio_seconds` is 0 and `billed_seconds` is 10.
+- Tests: `test/usage.test.ts` (billed-seconds rule, row contents, failed write leaves response and
+  history unchanged). `npx tsc --noEmit` clean, `npm test` 38 passed.
+- `usage.sh` checked against the local DB with one synthetic row (removed afterwards).
+- **Not done:** the ten local dictations, and the thinking-off and `effort: low` comparison with
+  `prompt/run.ts`. They need real Groq and Anthropic keys. This worktree has no `.dev.vars` and the
+  agent could not copy or read it, so no live dictation ran. No token averages to report. Chris:
+  run `npx wrangler dev` in `backend/`, make ten dictations, then `scripts/usage.sh`. Then a
+  follow-up session can do the `run.ts` comparison with `ANTHROPIC_API_KEY` in the shell.
+- Chris to do: `npx wrangler d1 migrations apply dictation --remote`, then deploy.
 
 **F2.** Not started.
 

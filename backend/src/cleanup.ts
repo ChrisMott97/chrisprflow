@@ -13,8 +13,16 @@ interface CleanupEnv {
   ANTHROPIC_API_KEY: string;
 }
 
-/** Returns the cleaned text, or null when cleanup failed any guard. */
-export async function cleanup(env: CleanupEnv, raw: string, dictionary: string): Promise<string | null> {
+export interface CleanupResult {
+  /** The cleaned text, or null when cleanup failed any guard. */
+  text: string | null;
+  /** Tokens the answer was billed for. Both 0 when there was no answer. */
+  inputTokens: number;
+  outputTokens: number;
+}
+
+export async function cleanup(env: CleanupEnv, raw: string, dictionary: string): Promise<CleanupResult> {
+  const result: CleanupResult = { text: null, inputTokens: 0, outputTokens: 0 };
   try {
     const res = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
@@ -32,19 +40,25 @@ export async function cleanup(env: CleanupEnv, raw: string, dictionary: string):
       }),
       signal: AbortSignal.timeout(CLEANUP_TIMEOUT_MS),
     });
-    if (!res.ok) return null;
-    const data = (await res.json()) as { content?: { type: string; text?: string }[] };
+    if (!res.ok) return result;
+    const data = (await res.json()) as {
+      content?: { type: string; text?: string }[];
+      usage?: { input_tokens?: number; output_tokens?: number };
+    };
+    result.inputTokens = data.usage?.input_tokens ?? 0;
+    result.outputTokens = data.usage?.output_tokens ?? 0;
     const text = (data.content ?? [])
       .filter((b) => b.type === "text")
       .map((b) => b.text ?? "")
       .join("")
       .trim();
     // An empty answer is never a cleanup, even for short input.
-    if (!text) return null;
-    if (raw.length >= MIN_LENGTH_CHECK_CHARS && text.length < raw.length * MIN_LENGTH_RATIO) return null;
-    if (text.length > raw.length * MAX_LENGTH_RATIO) return null;
-    return text;
+    if (!text) return result;
+    if (raw.length >= MIN_LENGTH_CHECK_CHARS && text.length < raw.length * MIN_LENGTH_RATIO) return result;
+    if (text.length > raw.length * MAX_LENGTH_RATIO) return result;
+    result.text = text;
+    return result;
   } catch {
-    return null;
+    return result;
   }
 }
