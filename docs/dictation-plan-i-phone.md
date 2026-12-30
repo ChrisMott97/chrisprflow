@@ -305,5 +305,15 @@ on Chris's phone.
   In the app, add up speed over time instead.
 - Second round: Ember, Tide, Mercury (liquid metal, drops break off) and Ferro (ferrofluid spikes), each with three ways
   to show that it is working after stop: Breathe, Gather, and Crust, Fill or Ripple.
+- Chris on the movement: the bounce off the sides felt unnatural, and a flick down often ended in the bottom left corner
+  instead of snoozing. Both were faults in the mock-up's code. The rules that fixed them, for the app too:
+  - While dragged, the bubble is exactly on the finger. It used to trail on a spring.
+  - A throw uses the finger's own speed over its last 70 ms (`VelocityTracker` on Android), not the bubble's.
+  - The sides have gravity: a constant pull of 4,200 px/s² and a rebound of 36 % of the speed, at most 560 px/s. For calm,
+    3,000 and no rebound. Not a spring, which pulls least right at the side.
+  - A flick down snoozes if it is mostly downward or aimed at the target, and fast enough to get near the bottom. A harder
+    flick can only make that more likely. Slower ones move the bubble down its side.
+  - Touching the bubble in flight catches it.
+- For the design: flicking down is now easy, so snoozing while recording must finish and keep the note, not drop it.
 
 **I4 and I5.** Not designed.
