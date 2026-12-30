@@ -1,5 +1,5 @@
 // Runs every case in cases.jsonl against the Anthropic API using cleanup.md.
-// Usage: node run.ts [--runs N] [--verbose]    (needs ANTHROPIC_API_KEY in the environment)
+// Usage: node run.ts [--runs N] [--verbose] [--thinking off|low|default]    (needs ANTHROPIC_API_KEY in the environment)
 import { readFileSync } from "node:fs";
 
 const MODEL = "claude-haiku-5-5";
@@ -34,6 +34,18 @@ const args = process.argv.slice(2);
 const runs = Number(args[args.indexOf("--runs") + 1]) || 1;
 const verbose = args.includes("--verbose");
 
+// "off" is what backend/src/cleanup.ts sends. The others are for comparing.
+const THINKING: Record<string, object> = {
+  off: { thinking: { type: "disabled" } },
+  low: { output_config: { effort: "low" } },
+  default: {},
+};
+const mode = args.includes("--thinking") ? args[args.indexOf("--thinking") + 1] : "off";
+if (!(mode in THINKING)) {
+  console.error("--thinking must be off, low or default");
+  process.exit(2);
+}
+
 const apiKey = process.env.ANTHROPIC_API_KEY;
 if (!apiKey) {
   console.error("ANTHROPIC_API_KEY is not set");
@@ -65,8 +77,7 @@ async function clean(raw: string) {
     body: JSON.stringify({
       model: MODEL,
       max_tokens: MAX_TOKENS,
-      // Same as backend/src/cleanup.ts, so this measures what is deployed.
-      thinking: { type: "disabled" },
+      ...THINKING[mode],
       system,
       messages: [{ role: "user", content: `<transcript>${raw}</transcript>` }],
     }),
@@ -127,7 +138,7 @@ for (let run = 1; run <= runs; run++) {
   }
 }
 
-console.log(`\n${passed}/${total} passed over ${runs} run(s)`);
+console.log(`\n${passed}/${total} passed over ${runs} run(s), thinking ${mode}`);
 console.log(`median latency: ${Math.round(median(shortMs))} ms short, ${Math.round(median(longMs))} ms long`);
 console.log(`tokens: ${tokens} (input + output)`);
 if (failedCases.size) {
