@@ -65,6 +65,8 @@ async function clean(raw: string) {
     body: JSON.stringify({
       model: MODEL,
       max_tokens: MAX_TOKENS,
+      // Same as backend/src/cleanup.ts, so this measures what is deployed.
+      thinking: { type: "disabled" },
       system,
       messages: [{ role: "user", content: `<transcript>${raw}</transcript>` }],
     }),
@@ -72,9 +74,11 @@ async function clean(raw: string) {
   const ms = performance.now() - start;
   if (!res.ok) throw new Error(`API ${res.status}: ${(await res.text()).slice(0, 300)}`);
   const data = (await res.json()) as {
+    stop_reason?: string;
     content?: { type: string; text?: string }[];
     usage?: { input_tokens: number; output_tokens: number };
   };
+  if (data.stop_reason !== "end_turn") throw new Error(`stopped with ${data.stop_reason}`);
   const text = (data.content ?? []).filter((b) => b.type === "text").map((b) => b.text ?? "").join("").trim();
   return { text, ms, tokens: (data.usage?.input_tokens ?? 0) + (data.usage?.output_tokens ?? 0) };
 }

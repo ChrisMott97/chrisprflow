@@ -130,7 +130,7 @@ describe("dictionary reaches both prompts in /v1/dictate", () => {
           return Response.json({ segments: [{ text: "hello world", no_speech_prob: 0 }] });
         }
         system = JSON.parse(init.body as string).system;
-        return Response.json({ content: [{ type: "text", text: "Hello world." }] });
+        return Response.json({ stop_reason: "end_turn", content: [{ type: "text", text: "Hello world." }] });
       }),
     );
     const res = await worker.fetch(
