@@ -40,10 +40,10 @@ describe("cleanup time limit", () => {
 });
 
 describe("cleanup request and answer", () => {
-  it("asks for low effort and leaves thinking alone", async () => {
+  it("leaves thinking and effort at the model's defaults", async () => {
     const bodies = stubAnthropic("end_turn");
     await cleanup({ ANTHROPIC_API_KEY: "a" }, raw, "");
-    expect(bodies[0].output_config).toEqual({ effort: "low" });
+    expect(bodies[0].output_config).toBeUndefined();
     expect(bodies[0].thinking).toBeUndefined();
   });
   // The answer's text is the full raw text, so only stop_reason can reject it.

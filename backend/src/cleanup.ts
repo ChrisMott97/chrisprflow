@@ -43,9 +43,8 @@ export async function cleanup(env: CleanupEnv, raw: string, dictionary: string):
       body: JSON.stringify({
         model: CLEANUP_MODEL,
         max_tokens: MAX_TOKENS,
-        // Low effort keeps Haiku from thinking for seconds over a long note. Turning thinking off is as quick,
-        // but it cut the speaker's own words ("I was thinking") in the prompt tests.
-        output_config: { effort: "low" },
+        // No thinking or effort setting, on purpose. Both were tried to make long notes quicker, and both made
+        // the text worse in the prompt tests. Results are in docs/dictation-plan-i-phone.md.
         // A function replacer, so "$&" and friends in a term are not treated as patterns.
         system: cleanupPrompt.replace("{{DICTIONARY}}", () => dictionary),
         messages: [{ role: "user", content: `<transcript>${raw}</transcript>` }],

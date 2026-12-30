@@ -133,17 +133,24 @@ and not on Chris's phone yet.
 - **A bad compressed file cannot cost a note.** An encoding that stops short of the end counts as failed. If the
   server answers with an error, the note goes again as WAV, and the WAV is what is kept. One saved recording the
   server cannot use no longer holds up the others.
-- **Second change from the design: low effort, not thinking off.** Compared on 2026-12-30 with 30 cases, three runs
-  each. Off cut the speaker's words ("I was thinking") from a short note in two runs of three. Low passed every older
-  case and took 2.9 s and 4.5 s on the two very long notes, against up to 5.3 s and 7.6 s as deployed today. No setting
-  dropped any part of a long note.
-- **The prompt now knows two more correction phrases**, "actually no" and "no sorry". All settings often left them in,
-  including the one deployed today. Three short cases were added, one where "actually no" is not a correction.
+- **Second change from the design: Haiku's thinking stays as it was.** Both quicker settings made the text worse, so
+  neither is used. Three rounds of the prompt tests on 2026-12-30, run by Chris:
+
+  | Setting | Corrections fixed in two very long notes, new prompt | Time for those notes | Other problem |
+  |---|---|---|---|
+  | As deployed (default) | 5 of 6 | 4.5 to 7.5 s | |
+  | Low effort | 3 of 10 | 2.8 to 4.7 s | |
+  | Thinking off | not run, 2 of 6 with the old prompt | 2.9 to 4.5 s | Cut "I was thinking" from a short note |
+
+  No setting dropped any part of a long note.
+- **The prompt now knows two more correction phrases**, "actually no" and "no sorry". With the deployed setting the
+  tests went from 85 of 90 to 98 of 99. Three short cases were added, one where "actually no" is not a correction.
+- **Idea for making long notes quicker, not built:** clean them in pieces of about 1,400 characters at the same time.
+  Every case of that length passes and takes under 2 s. It fits I4, which could clean sentences as they are finished.
 - **Not tested:** Samsung's own encoder, real speech through Groq as Opus, and the changed prompt.
 
 **Chris to do for I1, in this order.**
-1. `cd prompt && node run.ts --runs 3` with `ANTHROPIC_API_KEY` set. It must be at least as good as `--thinking default`, which is
-   what is deployed today, and must not drop any part of a note.
+1. Done: the prompt tests, 98 of 99 with the deployed setting.
 2. Deploy: `cd backend && npx wrangler deploy`. No migration.
 3. Install the app on the phone. The token and permissions are kept.
 4. Dictate one short note and one of over two minutes, then read the timings:
