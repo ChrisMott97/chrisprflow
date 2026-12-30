@@ -198,7 +198,7 @@ on Chris's phone.
 - **Cleanup in pieces** is the other half. See the idea above.
 - **Compression would have made this note slower:** seconds of encoding to save part of 0.6 s. It is for weak signal.
 
-**I1b.** Design approved by Chris on 2026-12-30. Built on branch `worktree-i1b-pieces` and live.
+**I1b.** Design approved by Chris on 2026-12-30. Built, live and merged.
 
 - `backend/src/pieces.ts` splits and joins, `cleanup.ts` cleans the pieces. `npm test` 80 passed.
 - Text without any spaces, such as Chinese, is cleaned whole.
@@ -220,7 +220,8 @@ on Chris's phone.
 - Pieces dropped nothing that whole notes kept. Whole, the "So" note lost words of its opening sentence in two of three runs.
 - Pieces use about 17% more tokens over the whole set, because the prompt is sent with every piece.
 - Deployed on 2026-12-30 from this branch, version `ff8d8f35`. To undo it, in `backend/`:
-  `npx wrangler rollback ebc637ed-9ea1-4afe-ba70-492e561f0808`. Until the branch is merged, do not deploy from `main`.
-- **Next:** check the timings of a real long note, then merge.
+  `npx wrangler rollback ebc637ed-9ea1-4afe-ba70-492e561f0808`.
+- **Not checked yet:** a real long note. Chris chose to merge without it. After the next one of over two minutes, look
+  at `cleanup_ms` and `cleaned` in D1.
 
 **I2 to I5.** Not designed.
