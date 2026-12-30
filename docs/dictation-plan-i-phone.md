@@ -118,18 +118,19 @@ The Opus encoder set-up, the timings file's exact format and where it is stored.
 ## Status
 
 **I1.** Built on 2026-12-30, branch `worktree-i1-speed`. Build plan: `dictation-plan-i1-build.md`. The backend is
-live. The app is not on Chris's phone yet.
+live. The app is
+on Chris's phone.
 
 - Built: the I1 design, with the two changes below. `npm test` 46 passed, Android unit tests 30 passed.
-- **One change from the design: recordings under 10 s are sent as WAV, not compressed.** Starting the encoder
-  takes about 0.2 s, which is more than a short WAV takes to send on most connections. The limit is
-  `MIN_COMPRESS_SECONDS` in `Upload.kt`. Tune it from `encode_ms` and `request_ms` once there are real timings.
+- **First change from the design: compression is built but switched off.** On Chris's Galaxy S24+ (Android 17,
+  screen on) encoding a two minute note took 3.7 to 5.5 s, and saves about 2.5 s of upload at 10 Mbps. With the
+  screen off it took 7 s. The emulator had said 0.4 s. The phone sends WAV as before. I3 should encode while
+  recording, when the time costs nothing, and find speech as it records too, so trimming is also done by then.
+  `Upload.build`, `OpusEncoder` and the retry rules are ready for that. A release build may also encode faster: the
+  measured build was a debug one.
 - Tested on the Android 14 emulator against the mock backend, by playing recorded speech into its microphone:
   record, trim, compress, upload, copy. With no signal a note was saved as `.ogg`, and was sent with the next
   dictation, together with an old `.wav`.
-- Encoding on the emulator at the encoder's lowest effort: 0.09 s for a 26 s note, 0.4 s for two minutes. The
-  default effort took four times as long and sounded almost the same. Size is about 17% of the WAV. By these
-  numbers a WAV would only be quicker on an upload faster than about 60 Mbps.
 - **A bad compressed file cannot cost a note.** An encoding that stops short of the end counts as failed. If the
   server answers with an error, the note goes again as WAV, and the WAV is what is kept. One saved recording the
   server cannot use no longer holds up the others.
@@ -147,13 +148,13 @@ live. The app is not on Chris's phone yet.
   tests went from 85 of 90 to 98 of 99. Three short cases were added, one where "actually no" is not a correction.
 - **Idea for making long notes quicker, not built:** clean them in pieces of about 1,400 characters at the same time.
   Every case of that length passes and takes under 2 s. It fits I4, which could clean sentences as they are finished.
-- **Not tested:** Samsung's own encoder, or real speech through Groq as Opus.
+- **Not tested:** real speech through Groq as Opus.
 
 **Chris to do for I1, in this order.**
 1. Done: the prompt tests, 98 of 99 with the deployed setting.
 2. Done: deployed on 2026-12-30 from this branch, version `ebc637ed`. To undo it, in `backend/`:
    `npx wrangler rollback 55676ace-ac59-47b5-89cf-dfe582ae9e05`. Until the branch is merged, do not deploy from `main`.
-3. Install the app on the phone. The token and permissions are kept.
+3. Done: installed on the phone. The token, permissions and accessibility service were kept.
 4. Dictate one short note and one of over two minutes, then read the timings:
    `adb shell cat /sdcard/Android/data/app.dictation/files/timings.log`.
 

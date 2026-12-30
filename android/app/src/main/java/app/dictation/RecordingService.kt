@@ -89,7 +89,9 @@ class RecordingService : Service() {
         }
         val trimmed = if (flags != null) SilenceTrimmer.trim(pcm, flags) else pcm
         val encodeStart = SystemClock.elapsedRealtime()
-        val built = Upload.build(trimmed) { OpusEncoder.encode(this, it) }
+        // Not Upload.build, which compresses. On a Galaxy S24+ that took 3.7 to 5.5 s for a two minute note, more
+        // than it saves on most connections. It has to happen while recording to be worth it: step I3.
+        val built = Upload.wav(trimmed)
         val requestStart = SystemClock.elapsedRealtime()
         val (upload, outcome) = Sending.fresh(built, trimmed) { DictationApi.dictate(this, it) }
         val requestEnd = SystemClock.elapsedRealtime()

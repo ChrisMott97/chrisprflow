@@ -12,8 +12,8 @@ import java.nio.ByteBuffer
 object OpusEncoder {
     private const val BIT_RATE = 32_000
 
-    // The encoder's lowest effort, from 0 to 10. The default takes four times as long (1.5 s for a two minute
-    // note on the emulator, against 0.4 s) and sounds almost the same at this bit rate.
+    // The encoder's lowest effort, from 0 to 10. The default takes four times as long on the
+    // emulator and sounds almost the same at this bit rate. A real phone is about ten times slower than the emulator.
     private const val COMPLEXITY = 0
     private const val WAIT_US = 10_000L
 
