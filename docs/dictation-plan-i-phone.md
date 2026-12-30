@@ -198,6 +198,12 @@ on Chris's phone.
 - **Cleanup in pieces** is the other half. See the idea above.
 - **Compression would have made this note slower:** seconds of encoding to save part of 0.6 s. It is for weak signal.
 
-**I1b.** Design approved by Chris on 2026-12-30. Being built, branch `worktree-i1b-pieces`.
+**I1b.** Design approved by Chris on 2026-12-30. Built on branch `worktree-i1b-pieces`, not deployed.
+
+- `backend/src/pieces.ts` splits and joins, `cleanup.ts` cleans the pieces. `npm test` 80 passed.
+- Text without any spaces, such as Chinese, is cleaned whole.
+- When only some pieces fail, `cleaned` is still `true`. The contract does not cover that case.
+- Two cases were added to the prompt tests: a piece that starts with "So", and a numbered list across a join.
+- **Next:** Chris runs the prompt tests, in pieces and whole. Then the bar above decides.
 
 **I2 to I5.** Not designed.
