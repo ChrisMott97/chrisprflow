@@ -115,6 +115,24 @@ The Opus encoder set-up, the timings file's exact format and where it is stored.
 
 ## Status
 
-**I1.** Design approved by Chris on 2026-12-30. Build plan: `dictation-plan-i1-build.md`. Not built.
+**I1.** Built on 2026-12-30, branch `worktree-i1-speed`. Build plan: `dictation-plan-i1-build.md`. Not deployed
+and not on Chris's phone yet.
+
+- Built: everything in the I1 design. `npm test` 46 passed, Android unit tests 22 passed.
+- **One change from the design: recordings under 10 s are sent as WAV, not compressed.** Starting the encoder
+  takes about 0.2 s, which is more than a short WAV takes to send on most connections. The limit is
+  `MIN_COMPRESS_SECONDS` in `Upload.kt`. Tune it from `encode_ms` and `request_ms` once there are real timings.
+- Tested on the Android 14 emulator against the mock backend, by playing recorded speech into its microphone:
+  record, trim, compress, upload, copy. With no signal a note was saved as `.ogg`, and was sent with the next
+  dictation, together with an old `.wav`.
+- Encoding on the emulator: 0.46 s for a 26 s note, 8.2 s for a 10 minute one. Size is about 16% of the WAV.
+- **Not tested:** Samsung's own encoder, real speech through Groq as Opus, and Haiku with thinking off.
+
+**Chris to do for I1, in this order.**
+1. `cd prompt && node run.ts --runs 3` with `ANTHROPIC_API_KEY` set. It must say `84/84 passed`.
+2. Deploy: `cd backend && npx wrangler deploy`. No migration.
+3. Install the app on the phone. The token and permissions are kept.
+4. Dictate one short note and one of over two minutes, then read the timings:
+   `adb shell cat /sdcard/Android/data/app.dictation/files/timings.log`.
 
 **I2 to I5.** Not designed.
