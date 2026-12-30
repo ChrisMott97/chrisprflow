@@ -309,11 +309,16 @@ on Chris's phone.
   instead of snoozing. Both were faults in the mock-up's code. The rules that fixed them, for the app too:
   - While dragged, the bubble is exactly on the finger. It used to trail on a spring.
   - A throw uses the finger's own speed over its last 70 ms (`VelocityTracker` on Android), not the bubble's.
-  - The sides have gravity: a constant pull of 4,200 px/s² and a rebound of 36 % of the speed, at most 560 px/s. For calm,
+  - The sides have gravity: a constant pull of 4,200 dp/s² and a rebound of 36 % of the speed, at most 560 dp/s. For calm,
     3,000 and no rebound. Not a spring, which pulls least right at the side.
   - A flick down snoozes if it is mostly downward or aimed at the target, and fast enough to get near the bottom. A harder
     flick can only make that more likely. Slower ones move the bubble down its side.
   - Touching the bubble in flight catches it.
+- **Chris prefers Ember.** After stop, Breathe and Gather are out: too close to how it looks while talking. Crust is the
+  closest so far, because it is obviously a different state.
+- Third round, Ember only: Crust, Hatch (plates of rock that break off when the text arrives), Eclipse (black, in a ring of
+  flares), Split (three drops that circle each other) and Blue (blue flame). Each has to read within the 1.5 s that a short
+  note takes.
 - For the design: flicking down is now easy, so snoozing while recording must finish and keep the note, not drop it.
 
 **I4 and I5.** Not designed.
