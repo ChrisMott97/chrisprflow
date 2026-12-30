@@ -281,7 +281,7 @@ on Chris's phone.
   deploys it again.
 - Installed on the phone through Obtainium, over the old app. Chris reports that all of it works.
 
-**I3a.** Built on 2026-12-30, branch `worktree-i3a-recording`. Not merged or released.
+**I3a.** Built, merged and released on 2026-12-30.
 
 - 49 unit tests. The streaming trimmer gave the same audio as the old one on 4,000 random recordings.
 - **Compressed audio is on, for recordings of 10 s and longer.** The same speech through real Groq as WAV and as Opus
