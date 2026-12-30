@@ -319,6 +319,9 @@ on Chris's phone.
 - Third round, Ember only: Crust, Hatch (plates of rock that break off when the text arrives), Eclipse (black, in a ring of
   flares), Split (three drops that circle each other) and Blue (blue flame). Each has to read within the 1.5 s that a short
   note takes.
+- Chris on the third round: Hatch is too much. Somewhere between Crust and Split.
+- Fourth round: Crust, Split, Rocks (three cracked stones that melt where they touch), Moons (a cracked stone with molten
+  drops around it), Dots (three drops in a row that hop in turn, like typing dots) and Lamp (drops that rise and sink).
 - For the design: flicking down is now easy, so snoozing while recording must finish and keep the note, not drop it.
 
 **I4 and I5.** Not designed.
