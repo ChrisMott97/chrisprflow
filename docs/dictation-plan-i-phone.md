@@ -38,6 +38,8 @@ this work. The phone app should feel nicer to use, never lose a recording, and b
   app is uninstalled once, and the token and permissions are set again.
 - **I3.** Drag the bubble to the bottom of the screen to snooze it. The Quick Settings tile keeps
   working while it is snoozed. The bubble's notification gets a "Bring back" button.
+  Show how long the recording has been running, by the bubble and in the recording notification, and make it
+  stand out as the 10 minute limit gets close. Asked for by Chris on 2026-12-30, minor.
   To settle in its design: today a rejected token (401) deletes the recording, and a recording is lost if the app is
   killed while recording or processing.
 - **I4.** Words are never typed live into another app. They show in a panel of one or two lines,
