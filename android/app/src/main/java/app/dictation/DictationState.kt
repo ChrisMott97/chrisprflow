@@ -14,13 +14,23 @@ object DictationState {
     /** Live mic level, 0..1 (RMS). Read by the bubble each frame; changing it does not notify listeners. */
     @Volatile var level = 0f
 
+    /** When the recording started, on the [android.os.SystemClock.elapsedRealtime] clock. */
+    @Volatile var startedAt = 0L
+
+    /** Whether the last dictation gave a text. */
+    @Volatile var delivered = false
+        private set
+
     private val listeners = java.util.concurrent.CopyOnWriteArraySet<() -> Unit>()
 
     fun add(l: () -> Unit) { listeners.add(l) }
     fun remove(l: () -> Unit) { listeners.remove(l) }
 
     fun update(phase: Phase? = null, status: String? = null, result: String? = null) {
-        if (phase != null) this.phase = phase
+        if (phase != null) {
+            delivered = result != null
+            this.phase = phase
+        }
         if (status != null) this.status = status
         if (result != null) lastResult = result
         listeners.forEach { it() }

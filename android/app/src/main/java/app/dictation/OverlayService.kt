@@ -10,23 +10,26 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
-import android.graphics.PixelFormat
+import android.content.res.Configuration
+import android.os.Handler
 import android.os.IBinder
-import android.view.Gravity
-import android.view.MotionEvent
-import android.view.View
-import android.view.WindowManager
+import android.os.Looper
+import android.text.format.DateFormat
+import android.widget.Toast
+import java.util.Date
 
 /**
- * Draws the floating bubble over other apps while an editable field has focus, as reported by
- * [InsertionService]. The bubble mirrors [DictationState]: idle, recording, processing. Tap starts or stops [RecordingService]; drag moves it.
+ * Keeps the floating [Bubble] over other apps while an editable field has focus, as reported by [InsertionService], and
+ * mirrors [DictationState] in it. A tap starts or stops [RecordingService]. Dropped on the target at the bottom or
+ * flicked down, it is snoozed for an hour. Its notification then has a button that brings it back.
  * Having a visible overlay window is what lets this app start the microphone service from the background.
  */
 class OverlayService : Service() {
-    private lateinit var wm: WindowManager
-    private var bubble: BubbleView? = null
-    private lateinit var params: WindowManager.LayoutParams
-    private val listener: () -> Unit = { bubble?.post { render() } }
+    private var bubble: Bubble? = null
+    private var snoozed = false
+    private val main = Handler(Looper.getMainLooper())
+    private val listener: () -> Unit = { main.post(::render) }
+    private val snoozeOver = Runnable { render() }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -36,55 +39,18 @@ class OverlayService : Service() {
                 stopSelf()
                 return START_NOT_STICKY
             }
-            ensureChannel()
+            ensureChannels()
+            snoozed = Snooze.left(this) > 0
             startForeground(
                 NOTIF_ID, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE,
             )
-            show()
+            bubble = Bubble(this, ::onTap, ::onSnooze)
+            DictationState.add(listener)
             Recovery.start(this) // The system restarts this service after the app died.
         }
-        return START_STICKY
-    }
-
-    private fun show() {
-        wm = getSystemService(WINDOW_SERVICE) as WindowManager
-        val d = resources.displayMetrics.density
-        val size = (BUBBLE_DP * d).toInt()
-        val view = BubbleView(this).apply {
-            elevation = 6 * d
-            contentDescription = "Dictate"
-        }
-        val prefs = getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        params = WindowManager.LayoutParams(
-            size, size,
-            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
-            PixelFormat.TRANSLUCENT,
-        ).apply {
-            gravity = Gravity.TOP or Gravity.START
-            x = prefs.getInt(K_X, 0)
-            y = prefs.getInt(K_Y, (200 * d).toInt())
-        }
-        view.setOnTouchListener(
-            DragTapListener(
-                onTap = ::onTap,
-                onMove = { dx, dy -> move(dx, dy) },
-                onDone = { prefs.edit().putInt(K_X, params.x).putInt(K_Y, params.y).apply() },
-                slop = 8 * d,
-            ),
-        )
-        bubble = view
-        wm.addView(view, params)
-        DictationState.add(listener)
+        if (intent?.action == ACTION_WAKE) Snooze.clear(this)
         render()
-    }
-
-    private fun move(dx: Float, dy: Float) {
-        val v = bubble ?: return
-        val dm = resources.displayMetrics
-        params.x = (params.x + dx).toInt().coerceIn(0, dm.widthPixels - params.width)
-        params.y = (params.y + dy).toInt().coerceIn(0, dm.heightPixels - params.height)
-        wm.updateViewLayout(v, params)
+        return START_STICKY
     }
 
     private fun onTap() {
@@ -102,80 +68,78 @@ class OverlayService : Service() {
         }
     }
 
+    private fun onSnooze() {
+        // A flick down is easily made by accident, so what was said so far is kept.
+        if (DictationState.phase == Phase.RECORDING) RecordingService.stop(this)
+        Snooze.start(this)
+        Toast.makeText(this, "Snoozed until ${snoozeEnd()}. Bring it back from its notification.", Toast.LENGTH_LONG).show()
+        render()
+    }
+
     private fun render() {
-        val view = bubble ?: return
+        val bubble = bubble ?: return
+        val left = Snooze.left(this)
+        if (snoozed != left > 0) {
+            snoozed = left > 0
+            getSystemService(NotificationManager::class.java).notify(NOTIF_ID, notification())
+        }
+        main.removeCallbacks(snoozeOver)
+        if (snoozed) main.postDelayed(snoozeOver, left + 50)
         val phase = DictationState.phase
-        view.setPhase(phase)
+        bubble.phase(phase, DictationState.delivered)
         // Shown only while an editable field has focus, and until a dictation in progress is finished.
         // With the accessibility service off, focus is unknown and the bubble stays up.
-        val show = phase != Phase.IDLE || InsertionService.editableFocused != false
-        view.visibility = if (show) View.VISIBLE else View.GONE
+        bubble.show(!snoozed && (phase != Phase.IDLE || InsertionService.editableFocused != false))
+    }
+
+    override fun onConfigurationChanged(config: Configuration) {
+        super.onConfigurationChanged(config)
+        bubble?.onScreenChanged()
     }
 
     override fun onDestroy() {
         DictationState.remove(listener)
-        bubble?.let { runCatching { wm.removeView(it) } }
+        main.removeCallbacksAndMessages(null)
+        bubble?.remove()
         bubble = null
         super.onDestroy()
     }
 
-    private fun ensureChannel() {
-        getSystemService(NotificationManager::class.java).createNotificationChannel(
-            NotificationChannel(CH, "Bubble", NotificationManager.IMPORTANCE_MIN),
+    private fun ensureChannels() {
+        val manager = getSystemService(NotificationManager::class.java)
+        manager.createNotificationChannel(NotificationChannel(CH, "Bubble", NotificationManager.IMPORTANCE_MIN))
+        // Easier to find than the other one, because it has the button.
+        manager.createNotificationChannel(
+            NotificationChannel(CH_SNOOZED, "Bubble snoozed", NotificationManager.IMPORTANCE_LOW),
         )
     }
 
-    private fun notification(): Notification = Notification.Builder(this, CH)
-        .setSmallIcon(R.drawable.ic_mic)
-        .setContentTitle("Dictation bubble is on")
-        .setOngoing(true)
-        .setContentIntent(
-            PendingIntent.getActivity(
-                this, 2, Intent(this, SettingsActivity::class.java), PendingIntent.FLAG_IMMUTABLE,
-            ),
-        )
-        .build()
+    private fun snoozeEnd(): String = DateFormat.getTimeFormat(this).format(Date(Snooze.until(this)))
 
-    /** Distinguishes a tap from a drag by movement past [slop] pixels. */
-    private class DragTapListener(
-        val onTap: () -> Unit,
-        val onMove: (Float, Float) -> Unit,
-        val onDone: () -> Unit,
-        val slop: Float,
-    ) : View.OnTouchListener {
-        private var downX = 0f
-        private var downY = 0f
-        private var lastX = 0f
-        private var lastY = 0f
-        private var dragging = false
-
-        override fun onTouch(v: View, e: MotionEvent): Boolean {
-            when (e.actionMasked) {
-                MotionEvent.ACTION_DOWN -> {
-                    downX = e.rawX; downY = e.rawY; lastX = e.rawX; lastY = e.rawY; dragging = false
-                }
-                MotionEvent.ACTION_MOVE -> {
-                    if (!dragging && Math.hypot((e.rawX - downX).toDouble(), (e.rawY - downY).toDouble()) > slop) {
-                        dragging = true
-                    }
-                    if (dragging) onMove(e.rawX - lastX, e.rawY - lastY)
-                    lastX = e.rawX; lastY = e.rawY
-                }
-                MotionEvent.ACTION_UP -> {
-                    if (dragging) onDone() else { v.performClick(); onTap() }
-                }
-            }
-            return true
+    private fun notification(): Notification {
+        val b = Notification.Builder(this, if (snoozed) CH_SNOOZED else CH)
+            .setSmallIcon(R.drawable.ic_mic)
+            .setContentTitle(if (snoozed) "Bubble snoozed until ${snoozeEnd()}" else "Dictation bubble is on")
+            .setOngoing(true)
+            .setContentIntent(
+                PendingIntent.getActivity(
+                    this, 2, Intent(this, SettingsActivity::class.java), PendingIntent.FLAG_IMMUTABLE,
+                ),
+            )
+        if (snoozed) {
+            val wake = PendingIntent.getForegroundService(
+                this, 3, Intent(this, OverlayService::class.java).setAction(ACTION_WAKE), PendingIntent.FLAG_IMMUTABLE,
+            )
+            b.addAction(Notification.Action.Builder(null, "Bring back", wake).build())
         }
+        return b.build()
     }
 
     companion object {
-        private const val PREFS = "bubble"
-        private const val K_X = "x"
-        private const val K_Y = "y"
+        private const val ACTION_WAKE = "app.dictation.WAKE_BUBBLE"
         private const val CH = "bubble"
+        private const val CH_SNOOZED = "snoozed"
         private const val NOTIF_ID = 3
-        private const val BUBBLE_DP = 56
 
         fun canShow(ctx: Context) =
             Settings.bubbleEnabled(ctx) && android.provider.Settings.canDrawOverlays(ctx)
@@ -183,7 +147,12 @@ class OverlayService : Service() {
         /** Starts or stops the bubble to match the setting and the overlay permission. */
         fun sync(ctx: Context) {
             val i = Intent(ctx, OverlayService::class.java)
-            if (canShow(ctx)) ctx.startForegroundService(i) else ctx.stopService(i)
+            if (canShow(ctx)) {
+                ctx.startForegroundService(i)
+            } else {
+                Snooze.clear(ctx) // Off and on again in the settings also brings it back.
+                ctx.stopService(i)
+            }
         }
     }
 }

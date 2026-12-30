@@ -2,92 +2,59 @@ package app.dictation
 
 import android.content.Context
 import android.graphics.Canvas
-import android.graphics.Color
 import android.graphics.Paint
-import android.graphics.RectF
+import android.graphics.Rect
+import android.graphics.RuntimeShader
 import android.graphics.drawable.Drawable
 import android.view.View
-import kotlin.math.PI
-import kotlin.math.max
+import kotlin.math.hypot
 import kotlin.math.min
-import kotlin.math.sin
 
-/**
- * The bubble face. Idle: a mic. Recording: five bars that dance with the live mic level.
- * Processing: the mic dimmed inside a spinning arc. All three share one blue-teal family.
- * Animates only while recording or processing.
- */
-class BubbleView(ctx: Context) : View(ctx) {
-    private val mic: Drawable = ctx.getDrawable(R.drawable.ic_mic)!!
-    private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val ink = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.WHITE
-        strokeCap = Paint.Cap.ROUND
-        style = Paint.Style.STROKE
-    }
-    private val arc = RectF()
-    private var smoothed = 0f
-    private var phase: Phase = Phase.IDLE
-    private var started = 0L
+/** Draws the bubble in the middle of its window, from the numbers in [look] and [motion]. [Bubble] says when. */
+class BubbleView(ctx: Context, private val look: BubbleLook, private val motion: BubbleMotion) : View(ctx) {
+    private val dp = resources.displayMetrics.density
+    private val shader = RuntimeShader(EMBER)
+    private val paint = Paint().also { it.shader = shader }
+    private val mic = ctx.getDrawable(R.drawable.ic_mic)!!.mutate()
+    private val tick = ctx.getDrawable(R.drawable.ic_tick)!!.mutate()
 
-    fun setPhase(p: Phase) {
-        if (p == phase) return
-        phase = p
-        started = System.currentTimeMillis()
-        fill.color = when (p) {
-            Phase.IDLE -> Color.parseColor("#455A64")
-            Phase.RECORDING -> Color.parseColor("#00796B")
-            Phase.PROCESSING -> Color.parseColor("#3F6E8C")
-        }
-        alpha = if (p == Phase.IDLE) 0.75f else 1f
-        invalidate()
+    override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+        super.onLayout(changed, l, t, r, b)
+        // It rests at the edge, where a drag would otherwise be the Back gesture.
+        systemGestureExclusionRects = listOf(Rect(0, 0, r - l, b - t))
     }
 
     override fun onDraw(c: Canvas) {
-        val w = width.toFloat()
-        val h = height.toFloat()
-        val r = min(w, h) / 2f
-        c.drawCircle(w / 2, h / 2, r, fill)
-        val t = (System.currentTimeMillis() - started) / 1000f
-        when (phase) {
-            Phase.IDLE -> drawMic(c, 255)
-            Phase.RECORDING -> drawBars(c, t, r)
-            Phase.PROCESSING -> drawSpinner(c, t, r)
-        }
-        if (phase != Phase.IDLE) postInvalidateOnAnimation()
+        val speed = hypot(motion.vx, motion.vy)
+        val stretch = if (speed > 1) min(0.34f, speed / 3600) / speed else 0f
+        shader.setFloatUniform("uSize", width.toFloat(), height.toFloat())
+        shader.setFloatUniform("uVel", motion.vx * stretch, -motion.vy * stretch)
+        shader.setFloatUniform("uDp", dp)
+        shader.setFloatUniform("uDrift", look.drift)
+        shader.setFloatUniform("uFlow", look.flow)
+        shader.setFloatUniform("uLevel", look.level)
+        shader.setFloatUniform("uRec", look.rec)
+        shader.setFloatUniform("uProc", look.proc)
+        shader.setFloatUniform("uDone", look.done)
+        shader.setFloatUniform("uSquash", look.squash)
+        shader.setFloatUniform("uScale", look.scale)
+        shader.setFloatUniform("uWarn", look.warn)
+        shader.setFloatUniform("uDrop", look.drop(0) + look.drop(1))
+        c.drawRect(0f, 0f, width.toFloat(), height.toFloat(), paint)
+        icon(c, mic, 1 - look.rec - look.proc - look.done)
+        icon(c, tick, look.done)
     }
 
-    private fun drawMic(c: Canvas, a: Int) {
-        val pad = (width * 0.25f).toInt()
-        mic.setBounds(pad, pad, width - pad, height - pad)
-        mic.alpha = a
-        mic.draw(c)
+    private fun icon(c: Canvas, d: Drawable, opacity: Float) {
+        val alpha = (opacity * 255).toInt().coerceIn(0, 255)
+        if (alpha == 0) return
+        val half = (ICON_DP / 2 * dp * look.scale).toInt()
+        d.setBounds(width / 2 - half, height / 2 - half, width / 2 + half, height / 2 + half)
+        d.alpha = alpha
+        d.draw(c)
     }
 
-    private fun drawBars(c: Canvas, t: Float, r: Float) {
-        // Rise fast, fall slowly, so the bars read as a voice and not as noise.
-        val target = (DictationState.level * 4f).coerceIn(0f, 1f)
-        smoothed += (target - smoothed) * (if (target > smoothed) 0.5f else 0.12f)
-        ink.strokeWidth = r * 0.17f
-        val cx = width / 2f
-        val cy = height / 2f
-        val gap = r * 0.3f
-        val maxHalf = r * 0.5f
-        for (i in -2..2) {
-            val wave = 0.5f + 0.5f * sin(t * 7f + i * 1.1f)
-            val centre = 1f - 0.2f * kotlin.math.abs(i)
-            val half = max(r * 0.08f, maxHalf * centre * (0.25f + 0.75f * smoothed * wave))
-            c.drawLine(cx + i * gap, cy - half, cx + i * gap, cy + half, ink)
-        }
-    }
-
-    private fun drawSpinner(c: Canvas, t: Float, r: Float) {
-        drawMic(c, 130)
-        ink.strokeWidth = r * 0.1f
-        val inset = r * 0.2f
-        arc.set(inset, inset, width - inset, height - inset)
-        val start = (t * 360f * 0.9f) % 360f
-        val sweep = 100f + 60f * sin(t * 2f * PI.toFloat())
-        c.drawArc(arc, start, sweep, false, ink)
+    private companion object {
+        const val ICON_DP = 26f
     }
 }

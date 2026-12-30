@@ -60,6 +60,7 @@ class RecordingService : Service() {
             stopSelf()
             return
         }
+        DictationState.startedAt = SystemClock.elapsedRealtime()
         DictationState.update(Phase.RECORDING, "Recording…")
         main.postDelayed(capRunnable, MAX_RECORDING_MS)
     }
@@ -205,6 +206,7 @@ class RecordingService : Service() {
                 PendingIntent.FLAG_IMMUTABLE,
             )
             b.addAction(Notification.Action.Builder(null, "Stop", stop).build())
+            b.setUsesChronometer(true).setShowWhen(true).setWhen(System.currentTimeMillis())
         }
         return b.build()
     }
