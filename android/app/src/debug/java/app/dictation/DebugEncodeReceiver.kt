@@ -3,6 +3,7 @@ package app.dictation
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.os.SystemClock
 import android.util.Log
 import java.io.File
 
@@ -18,9 +19,11 @@ class DebugEncodeReceiver : BroadcastReceiver() {
             try {
                 val dir = ctx.getExternalFilesDir(null)
                 val pcm = pcmOf(File(dir, "sample.wav").readBytes())
+                val start = SystemClock.elapsedRealtime()
                 val ogg = OpusEncoder.encode(ctx.applicationContext, pcm)
+                val ms = SystemClock.elapsedRealtime() - start
                 File(dir, "sample.ogg").writeBytes(ogg)
-                Log.i("Dictation", "encode pcm=${pcm.size} ogg=${ogg.size}")
+                Log.i("Dictation", "encode pcm=${pcm.size} ogg=${ogg.size} ms=$ms")
             } catch (e: Exception) {
                 Log.e("Dictation", "encode failed", e)
             } finally {

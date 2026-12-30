@@ -51,9 +51,11 @@ object OpusEncoder {
         var track = -1
         var lastProgress = SystemClock.elapsedRealtime()
         while (true) {
+            var fedNow = false
             if (!allFed) {
-                val i = codec.dequeueInputBuffer(WAIT_US)
+                val i = codec.dequeueInputBuffer(0)
                 if (i >= 0) {
+                    fedNow = true
                     val buf: ByteBuffer = codec.getInputBuffer(i)!!
                     // Whole samples only: two bytes each.
                     val n = minOf(buf.remaining(), pcm.size - fed) and 1.inv()
@@ -65,7 +67,9 @@ object OpusEncoder {
                     lastProgress = SystemClock.elapsedRealtime()
                 }
             }
-            val o = codec.dequeueOutputBuffer(info, WAIT_US)
+            // Wait only when there was nothing to feed. Waiting on every 20 ms frame would make encoding
+            // take half as long as the recording.
+            val o = codec.dequeueOutputBuffer(info, if (fedNow) 0 else WAIT_US)
             if (o == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
                 // The reported format carries the Opus header, which the muxer writes itself.
                 track = muxer.addTrack(codec.outputFormat)

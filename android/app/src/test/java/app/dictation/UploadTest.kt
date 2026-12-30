@@ -11,7 +11,8 @@ import org.junit.rules.TemporaryFolder
 class UploadTest {
     @get:Rule val tmp = TemporaryFolder()
 
-    private val pcm = ByteArray(3200)
+    // 10 s, the shortest recording that is compressed.
+    private val pcm = ByteArray(320_000)
 
     @Test
     fun usesOggWhenEncodingWorks() {
@@ -22,13 +23,20 @@ class UploadTest {
     }
 
     @Test
+    fun shortRecordingsAreNotCompressed() {
+        val u = Upload.build(ByteArray(319_998)) { byteArrayOf(1, 2, 3) }
+        assertEquals("audio/wav", u.contentType)
+        assertEquals(320_042, u.bytes.size)
+    }
+
+    @Test
     fun fallsBackToWav() {
         val encoders = listOf<(ByteArray) -> ByteArray>({ throw IllegalStateException() }, { ByteArray(0) })
         for (encode in encoders) {
             val u = Upload.build(pcm, encode)
             assertEquals("audio/wav", u.contentType)
             assertEquals("wav", u.extension)
-            assertEquals(3244, u.bytes.size)
+            assertEquals(320_044, u.bytes.size)
         }
     }
 
