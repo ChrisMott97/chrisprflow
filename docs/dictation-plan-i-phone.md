@@ -25,6 +25,7 @@ this work. The phone app should feel nicer to use, never lose a recording, and b
 | Step | What | Folder |
 |---|---|---|
 | I1 | Speed fixes. Designed below | `backend/`, `prompt/`, `android/` |
+| I1b | Clean long notes in pieces. Designed below | `backend/`, `prompt/` |
 | I2 | Release pipeline: GitHub builds, Obtainium installs | `.github/`, `android/` |
 | I3 | Bubble: momentum, new look, snooze, recording saved to disk as it is made | `android/` |
 | I4 | Live words panel | `backend/`, `android/` |
@@ -117,9 +118,30 @@ changes that.
 
 The Opus encoder set-up, the timings file's exact format and where it is stored.
 
+## I1b: clean long notes in pieces
+
+**Goal.** Cut the cleanup wait on long notes, which was half of the 10.8 s measured in I1.
+**Must not happen.** Worse text, or any part of a note dropped. Notes of up to 1,800 characters are not changed at all.
+
+1. **Split** a transcript over 1,800 characters at sentence ends, into even pieces of about 1,400 characters. At most
+   six, because a Worker can wait on six requests at once.
+2. **Never split** right before a correction ("scratch that", "no sorry"), a later item of a spoken list, or on either
+   side of a spoken "new line" or "new paragraph".
+3. **Clean all pieces at the same time** with the same prompt. Pieces after the first are told that they carry on from
+   earlier text, so that a "So" at the start is not removed as an opener.
+4. **A piece that fails is tried once more.** After that, that piece alone keeps its raw words. `cleaned` is `false`
+   only when every piece failed, because the contract says `text` equals `raw` in that case.
+5. **Join** with a space, or a new line next to a list item.
+
+**Approaches considered.** Waiting for I4, where the live panel cleans sentences as they are finished: it needs the
+same splitting, so nothing here is wasted. A lower effort or no thinking: tried in I1, worse text.
+
+**Bar for going live.** With the pieces, the prompt tests are no worse than today's 98 of 99, nothing is dropped, and
+the two very long notes are quicker. `prompt/run.ts` uses the same splitting code as the Worker.
+
 ## Status
 
-**I1.** Built on 2026-12-30, branch `worktree-i1-speed`. Build plan: `dictation-plan-i1-build.md`. The backend is
+**I1.** Built on 2026-12-30 and merged. Build plan: `dictation-plan-i1-build.md`. The backend is
 live. The app is
 on Chris's phone.
 
@@ -175,5 +197,31 @@ on Chris's phone.
 - **Trimming was not known to be slow.** I3 should find speech while recording, so none of it is left at the end.
 - **Cleanup in pieces** is the other half. See the idea above.
 - **Compression would have made this note slower:** seconds of encoding to save part of 0.6 s. It is for weak signal.
+
+**I1b.** Design approved by Chris on 2026-12-30. Built, live and merged.
+
+- `backend/src/pieces.ts` splits and joins, `cleanup.ts` cleans the pieces. `npm test` 80 passed.
+- Text without any spaces, such as Chinese, is cleaned whole.
+- When only some pieces fail, `cleaned` is still `true`. The contract does not cover that case.
+- Two cases were added to the prompt tests: a piece that starts with "So", and a numbered list across a join.
+- Prompt tests on 2026-12-30, run by Chris, three runs each way, one after the other:
+
+  | | In pieces | Whole, as deployed now |
+  |---|---|---|
+  | All 35 cases | 101 of 105 | 98 of 105 |
+  | The 33 older cases | 96 of 99 | 95 of 99 |
+  | Note of 3,000 characters | 1.3 to 1.5 s | 4.5 to 4.7 s |
+  | Note of 4,900 characters | 1.5 to 3.4 s | 4.5 s |
+  | Two notes of about 2,200 characters | 1.7 to 4.2 s | 2.1 to 6.9 s |
+
+- The bar named 98 of 99, from an earlier run. The same setting got 95 of 99 this time, so the comparison is with that.
+- Three of the four failures in pieces are one sentence, "a small one, actually no a medium one", in the 3,000 character
+  note. It also failed three of three whole, and one of three in the earlier run. The fourth kept "Right so" at the start.
+- Pieces dropped nothing that whole notes kept. Whole, the "So" note lost words of its opening sentence in two of three runs.
+- Pieces use about 17% more tokens over the whole set, because the prompt is sent with every piece.
+- Deployed on 2026-12-30 from this branch, version `ff8d8f35`. To undo it, in `backend/`:
+  `npx wrangler rollback ebc637ed-9ea1-4afe-ba70-492e561f0808`.
+- **Not checked yet:** a real long note. Chris chose to merge without it. After the next one of over two minutes, look
+  at `cleanup_ms` and `cleaned` in D1.
 
 **I2 to I5.** Not designed.
