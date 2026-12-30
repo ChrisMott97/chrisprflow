@@ -117,8 +117,8 @@ The Opus encoder set-up, the timings file's exact format and where it is stored.
 
 ## Status
 
-**I1.** Built on 2026-12-30, branch `worktree-i1-speed`. Build plan: `dictation-plan-i1-build.md`. Not deployed
-and not on Chris's phone yet.
+**I1.** Built on 2026-12-30, branch `worktree-i1-speed`. Build plan: `dictation-plan-i1-build.md`. The backend is
+live. The app is not on Chris's phone yet.
 
 - Built: the I1 design, with the two changes below. `npm test` 46 passed, Android unit tests 30 passed.
 - **One change from the design: recordings under 10 s are sent as WAV, not compressed.** Starting the encoder
@@ -151,7 +151,8 @@ and not on Chris's phone yet.
 
 **Chris to do for I1, in this order.**
 1. Done: the prompt tests, 98 of 99 with the deployed setting.
-2. Deploy: `cd backend && npx wrangler deploy`. No migration.
+2. Done: deployed on 2026-12-30 from this branch, version `ebc637ed`. To undo it, in `backend/`:
+   `npx wrangler rollback 55676ace-ac59-47b5-89cf-dfe582ae9e05`. Until the branch is merged, do not deploy from `main`.
 3. Install the app on the phone. The token and permissions are kept.
 4. Dictate one short note and one of over two minutes, then read the timings:
    `adb shell cat /sdcard/Android/data/app.dictation/files/timings.log`.
