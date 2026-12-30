@@ -295,7 +295,9 @@ on Chris's phone.
 - `timings.log` now has `prepare_ms`, the work left after stop, instead of `trim_ms` and `encode_ms`.
 - **The contract is out of date in one line:** for a 401 it says "Show an error. Do not retry". The app now keeps the
   recording and sends it later, as agreed with Chris. Chris to decide on the wording.
-- **Not tested:** on Chris's phone, and a real voice as Opus through Groq.
+- **On Chris's phone, with 0.1.4:** a 98 s note took 3.3 s from stop to text. 0.08 s of that was work left on the phone, 0.54 s
+  transcription and 1.9 s cleanup. The upload was 0.53 MB of Ogg, against about 3 MB as WAV. The text was right.
+- **Not tested:** a real note of over 1,800 characters, about two minutes, which is where cleaning in pieces (I1b) starts.
 
 **Icon and name.** On 2026-12-30 Chris chose the name Chrispr and the two drops as the icon. Only the visible name changed: the
 app id `app.dictation`, the key name in `Settings.kt` and the repo stay, so it installs over the old app and keeps its settings.
