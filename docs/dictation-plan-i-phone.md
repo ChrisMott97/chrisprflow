@@ -297,7 +297,7 @@ on Chris's phone.
   recording and sends it later, as agreed with Chris. Chris to decide on the wording.
 - **Not tested:** on Chris's phone, and a real voice as Opus through Groq.
 
-**I3b.** Built on 2026-12-30, branch `worktree-i3b-bubble`. Not merged or released.
+**I3b.** Built, merged and released as 0.1.3 on 2026-12-30. Not yet tried on Chris's phone.
 
 - **Chris's choice:** Ember, and after stop two equal drops that circle each other (Split, Circle, 2, Equal). The lively
   bounce, which Chris used throughout, was not chosen explicitly. For the calm one, change `PULL` and `REBOUND` in
