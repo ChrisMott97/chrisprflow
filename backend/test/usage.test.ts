@@ -51,6 +51,7 @@ function stub(opts: { duration?: number; segments?: unknown[]; cleanup?: Respons
       return (
         opts.cleanup ??
         Response.json({
+          stop_reason: "end_turn",
           content: [{ type: "text", text: "Hello world." }],
           usage: { input_tokens: 1100, output_tokens: 90 },
         })
@@ -104,6 +105,7 @@ describe("usage row", () => {
     stub({
       duration: 5,
       cleanup: Response.json({
+        stop_reason: "end_turn",
         content: [{ type: "text", text: "Hello world. ".repeat(10) }],
         usage: { input_tokens: 1000, output_tokens: 50 },
       }),

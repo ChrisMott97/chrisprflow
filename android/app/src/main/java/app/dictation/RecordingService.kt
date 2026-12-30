@@ -11,7 +11,9 @@ import android.content.pm.ServiceInfo
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.SystemClock
 import java.io.File
+import java.time.Instant
 import java.util.concurrent.Executors
 
 /**
@@ -56,6 +58,7 @@ class RecordingService : Service() {
 
     private fun finishRecording() {
         if (DictationState.phase != Phase.RECORDING) return
+        val stoppedAt = SystemClock.elapsedRealtime()
         main.removeCallbacks(capRunnable)
         val pcm = recorder.stop()
         if (Wav.durationSeconds(pcm) < MIN_SECONDS) {
@@ -66,12 +69,14 @@ class RecordingService : Service() {
         DictationState.update(Phase.PROCESSING, "Transcribing…")
         notify(ONGOING_ID, ongoing("Transcribing…"))
         worker.execute {
-            process(pcm)
+            process(pcm, stoppedAt)
             main.post { endService() }
         }
     }
 
-    private fun process(pcm: ByteArray) {
+    /** [stoppedAt] is when the recording ended, on the [SystemClock.elapsedRealtime] clock. */
+    private fun process(pcm: ByteArray, stoppedAt: Long) {
+        val trimStart = SystemClock.elapsedRealtime()
         val flags = try {
             SileroVad.classify(this, pcm)
         } catch (e: Throwable) {
@@ -83,14 +88,40 @@ class RecordingService : Service() {
             return
         }
         val trimmed = if (flags != null) SilenceTrimmer.trim(pcm, flags) else pcm
-        val wav = Wav.wrap(trimmed)
-        when (val outcome = DictationApi.dictate(this, wav)) {
+        val encodeStart = SystemClock.elapsedRealtime()
+        // Not Upload.build, which compresses. On a Galaxy S24+ that took 3.7 to 5.5 s for a two minute note, more
+        // than it saves on most connections. It has to happen while recording to be worth it: step I3.
+        val built = Upload.wav(trimmed)
+        val requestStart = SystemClock.elapsedRealtime()
+        val (upload, outcome) = Sending.fresh(built, trimmed) { DictationApi.dictate(this, it) }
+        val requestEnd = SystemClock.elapsedRealtime()
+
+        fun record(result: String, asrMs: Int = 0, cleanupMs: Int = 0) {
+            val timing = Timing(
+                result = result,
+                stopToTextMs = SystemClock.elapsedRealtime() - stoppedAt,
+                trimMs = encodeStart - trimStart,
+                encodeMs = requestStart - encodeStart,
+                requestMs = requestEnd - requestStart,
+                asrMs = asrMs,
+                cleanupMs = cleanupMs,
+                uploadBytes = upload.bytes.size,
+                audioSeconds = Wav.durationSeconds(trimmed),
+                format = upload.extension,
+            )
+            // Not filesDir: adb can read this folder in a release build too.
+            Timings.append(getExternalFilesDir(null), timing.line(Instant.now()))
+        }
+
+        when (outcome) {
             is DictateResult.Ok -> {
                 if (outcome.empty) {
+                    record("empty", outcome.asrMs, outcome.cleanupMs)
                     DictationState.update(Phase.IDLE, "No speech found")
                     postResult("No speech found")
                 } else {
                     val path = InsertionService.insert(this, outcome.text)
+                    record(if (outcome.cleaned) "ok" else "uncleaned", outcome.asrMs, outcome.cleanupMs)
                     val what = when (path) {
                         InsertPath.DIRECT -> "Inserted"
                         InsertPath.PASTE -> "Pasted"
@@ -105,37 +136,28 @@ class RecordingService : Service() {
                 retryPending()
             }
             is DictateResult.Fatal -> {
+                record("rejected")
                 DictationState.update(Phase.IDLE, "Error: ${outcome.message}")
                 postResult("Error: ${outcome.message}")
             }
             is DictateResult.Retryable -> {
-                saveForRetry(wav)
+                saveForRetry(upload)
+                record("failed")
                 DictationState.update(Phase.IDLE, "Error: ${outcome.message}. Audio saved.")
                 postResult("Error: ${outcome.message}. Audio saved for retry.")
             }
         }
     }
 
-    /** Sends saved recordings, oldest first. Stops at the first one that still cannot be sent. */
+    /** Sends saved recordings, oldest first. */
     private fun retryPending() {
-        val files = pendingDir().listFiles { f -> f.extension == "wav" }?.sortedBy { it.name } ?: return
-        for (f in files) {
-            when (val outcome = DictationApi.dictate(this, f.readBytes())) {
-                is DictateResult.Ok -> {
-                    f.delete()
-                    if (!outcome.empty) {
-                        // Not the clipboard: that holds the newer dictation.
-                        postResult("Recovered: ${outcome.text}", id = nextId())
-                    }
-                }
-                is DictateResult.Fatal -> f.delete()
-                is DictateResult.Retryable -> return
-            }
-        }
+        val files = pendingDir().listFiles()?.sortedBy { it.name } ?: return
+        // Not the clipboard: that holds the newer dictation.
+        Sending.saved(files, { DictationApi.dictate(this, it) }) { postResult("Recovered: $it", id = nextId()) }
     }
 
-    private fun saveForRetry(wav: ByteArray) {
-        File(pendingDir().apply { mkdirs() }, "${System.currentTimeMillis()}.wav").writeBytes(wav)
+    private fun saveForRetry(upload: Upload) {
+        File(pendingDir().apply { mkdirs() }, "${System.currentTimeMillis()}.${upload.extension}").writeBytes(upload.bytes)
     }
 
     private fun pendingDir() = File(filesDir, "pending")

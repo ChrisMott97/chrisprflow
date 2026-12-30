@@ -1,5 +1,5 @@
 // Runs every case in cases.jsonl against the Anthropic API using cleanup.md.
-// Usage: node run.ts [--runs N] [--verbose]    (needs ANTHROPIC_API_KEY in the environment)
+// Usage: node run.ts [--runs N] [--verbose] [--thinking default|low|off]    (needs ANTHROPIC_API_KEY in the environment)
 import { readFileSync } from "node:fs";
 
 const MODEL = "claude-haiku-5-5";
@@ -34,6 +34,18 @@ const args = process.argv.slice(2);
 const runs = Number(args[args.indexOf("--runs") + 1]) || 1;
 const verbose = args.includes("--verbose");
 
+// "default" is what backend/src/cleanup.ts sends. The others are for comparing.
+const THINKING: Record<string, object> = {
+  low: { output_config: { effort: "low" } },
+  off: { thinking: { type: "disabled" } },
+  default: {},
+};
+const mode = args.includes("--thinking") ? args[args.indexOf("--thinking") + 1] : "default";
+if (!(mode in THINKING)) {
+  console.error("--thinking must be default, low or off");
+  process.exit(2);
+}
+
 const apiKey = process.env.ANTHROPIC_API_KEY;
 if (!apiKey) {
   console.error("ANTHROPIC_API_KEY is not set");
@@ -65,6 +77,7 @@ async function clean(raw: string) {
     body: JSON.stringify({
       model: MODEL,
       max_tokens: MAX_TOKENS,
+      ...THINKING[mode],
       system,
       messages: [{ role: "user", content: `<transcript>${raw}</transcript>` }],
     }),
@@ -72,9 +85,11 @@ async function clean(raw: string) {
   const ms = performance.now() - start;
   if (!res.ok) throw new Error(`API ${res.status}: ${(await res.text()).slice(0, 300)}`);
   const data = (await res.json()) as {
+    stop_reason?: string;
     content?: { type: string; text?: string }[];
     usage?: { input_tokens: number; output_tokens: number };
   };
+  if (data.stop_reason !== "end_turn") throw new Error(`stopped with ${data.stop_reason}`);
   const text = (data.content ?? []).filter((b) => b.type === "text").map((b) => b.text ?? "").join("").trim();
   return { text, ms, tokens: (data.usage?.input_tokens ?? 0) + (data.usage?.output_tokens ?? 0) };
 }
@@ -123,7 +138,7 @@ for (let run = 1; run <= runs; run++) {
   }
 }
 
-console.log(`\n${passed}/${total} passed over ${runs} run(s)`);
+console.log(`\n${passed}/${total} passed over ${runs} run(s), thinking ${mode}`);
 console.log(`median latency: ${Math.round(median(shortMs))} ms short, ${Math.round(median(longMs))} ms long`);
 console.log(`tokens: ${tokens} (input + output)`);
 if (failedCases.size) {

@@ -53,7 +53,7 @@ function stub(opts: { segments?: Seg[]; groq?: Response; cleanup?: string | Resp
       const c = opts.cleanup ?? "Hello world.";
       if (c instanceof Error) throw c;
       if (c instanceof Response) return c;
-      return Response.json({ content: [{ type: "text", text: c }] });
+      return Response.json({ stop_reason: "end_turn", content: [{ type: "text", text: c }] });
     }),
   );
 }

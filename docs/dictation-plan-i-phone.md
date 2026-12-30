@@ -1,0 +1,179 @@
+---
+type: topic
+subject: Dictation tool build plan - workstream I, making the phone app faster, safer and nicer
+author: claude
+reviewed:
+sources:
+  - "conversation: 'refining the phone app', Dec 2026"
+last_updated: 2026-12-30
+---
+
+# Workstream I: phone refresh
+
+**What this is.** The agreed order for improving the phone app, and the full design for the first
+step. Steps 2 to 5 each get their own design before they are built.
+**Read first.** `dictation-plan-contract.md`.
+
+## Why
+
+Chris uses this tool mainly on the phone, for writing notes that are not addressed to an AI. On the
+Mac he now mostly uses the dictation built into Orca and Claude, so the Mac client is not part of
+this work. The phone app should feel nicer to use, never lose a recording, and be easy to update.
+
+## Order
+
+| Step | What | Folder |
+|---|---|---|
+| I1 | Speed fixes. Designed below | `backend/`, `prompt/`, `android/` |
+| I2 | Release pipeline: GitHub builds, Obtainium installs | `.github/`, `android/` |
+| I3 | Bubble: momentum, new look, snooze, recording saved to disk as it is made | `android/` |
+| I4 | Live words panel | `backend/`, `android/` |
+| I5 | App redesign: settings, snooze length, last 50 dictations, timings | `android/` |
+
+### Decided so far for I2 to I5
+
+- **I2.** Copy the two workflows in Chris's `do-it-now` repo: a signed APK as a GitHub release on
+  each app change, and test, migrate and deploy for the Worker on each backend change. This repo is
+  public, so use GitHub's own runners only, not the homelab runner. The signing key changes, so the
+  app is uninstalled once, and the token and permissions are set again.
+- **I3.** Drag the bubble to the bottom of the screen to snooze it. The Quick Settings tile keeps
+  working while it is snoozed. The bubble's notification gets a "Bring back" button.
+  Show how long the recording has been running, by the bubble and in the recording notification, and make it
+  stand out as the 10 minute limit gets close. Asked for by Chris on 2026-12-30, minor.
+  To settle in its design: today a rejected token (401) deletes the recording, and a recording is lost if the app is
+  killed while recording or processing.
+- **I4.** Words are never typed live into another app. They show in a panel of one or two lines,
+  almost the width of the screen, above the bubble. It is for viewing only, so it never takes focus
+  from the note. Only the final cleaned text is inserted. Try AssemblyAI in a throwaway version
+  first, with Groq as the fallback using the audio saved on disk in I3. It needs a new route in the
+  contract, which Chris adds.
+- **Later, not planned.** Correcting words while still speaking. Tokens for Chris's other apps.
+
+## What the phone data shows
+
+The last 50 phone dictations, 2026-11-16 to 2026-12-29, medians, server time only:
+
+| Recording | Dictations | Transcription | Cleanup |
+|---|---|---|---|
+| Under 30 s | 29 | 0.15 s | 0.85 s |
+| 30 to 60 s | 5 | 0.32 s | 1.15 s |
+| 1 to 2 min | 11 | 0.48 s | 1.77 s |
+| Over 2 min | 5 | 0.53 s | 4.15 s |
+
+- Cleanup is 83% of the server time. It takes about 0.56 s plus 3.2 ms per output token, and the
+  output is the whole note written out again.
+- Two long notes used far more output tokens than their text needs, which points to Haiku thinking.
+  They took 4.2 s and 5.0 s. Notes of the same length without it took about 2.3 s.
+- One 196 s note reached the fixed 8 s cleanup limit and came back uncleaned.
+- Upload time is not in these numbers. The phone does not record it.
+
+## I1: speed fixes
+
+**Goal.** No more slow or uncleaned long notes, and quicker uploads on a weak signal.
+**Not a goal.** A faster short note. Its wait is mostly one round trip to Haiku, and nothing here
+changes that.
+**Must not happen.** Worse text. If a change lowers quality, it is dropped.
+
+### Approaches considered
+
+| Approach | Trade-off | Decision |
+|---|---|---|
+| Fix the current pipeline | Small and low risk. Short notes stay at about a second | Picked |
+| Change the transcription provider | Transcription is only 17% of the server time | Rejected as a speed fix. Returns in I4 for live words |
+| Skip cleanup on short notes | Saves about 0.85 s, but loses filler removal and self-corrections | Rejected |
+
+### Backend and prompt
+
+1. **Turn thinking off.** Send `thinking: {"type": "disabled"}` in `backend/src/cleanup.ts` and in
+   `prompt/run.ts`, so the test measures what is deployed.
+2. **A time limit that grows with the note.** 8 s plus 3 ms per character of raw transcript, at most
+   30 s. The note that failed would have had about 18 s.
+3. **Reject a cut-off answer.** If `stop_reason` is not `end_turn`, return the raw transcript. Today
+   an answer cut off after the halfway point would be accepted with its ending missing. Not seen in
+   practice.
+
+### Phone
+
+4. **Compress before upload.** Ogg Opus at 32 kbps, about 0.24 MB a minute, against 1.92 MB for WAV.
+   The contract already accepts `audio/ogg`. FLAC is lossless but only about halves the size. If
+   encoding fails, send the WAV as today.
+5. **Retry both kinds of file.** Saved recordings may be `.wav` or `.ogg`, each sent with its own
+   content type.
+6. **Record timings.** One line per dictation: total time from stop to inserted text, trimming,
+   encoding, upload size, request time, and the server's `asr` and `cleanup` times. Numbers only,
+   never text. The file must be readable over adb, including from a release build. I5 shows it.
+
+### Checks
+
+- `npm test` and the Android unit tests pass, with new tests for items 2, 3 and 5.
+- **Chris runs** `cd prompt && node run.ts --runs 3` with the Anthropic key. It must still pass
+  every case. (Changed during I1: today's setting does not pass every case either, so the bar is to be no worse.) If it does not, try thinking on with `effort: "low"`. If that fails too, leave thinking
+  as it is.
+- `docs/sample.wav` gives the same transcript as WAV and as Opus on a local `npx wrangler dev`.
+- **Chris dictates** one short note and one of over two minutes on the phone. Both come back
+  cleaned, and both appear in the timings file.
+
+### Left to the builder
+
+The Opus encoder set-up, the timings file's exact format and where it is stored.
+
+## Status
+
+**I1.** Built on 2026-12-30, branch `worktree-i1-speed`. Build plan: `dictation-plan-i1-build.md`. The backend is
+live. The app is
+on Chris's phone.
+
+- Built: the I1 design, with the two changes below. `npm test` 46 passed, Android unit tests 30 passed.
+- **First change from the design: compression is built but switched off.** On Chris's Galaxy S24+ (Android 17,
+  screen on) encoding a two minute note took 3.7 to 5.5 s, and saves about 2.5 s of upload at 10 Mbps. With the
+  screen off it took 7 s. The emulator had said 0.4 s. The phone sends WAV as before. I3 should encode while
+  recording, when the time costs nothing, and find speech as it records too, so trimming is also done by then.
+  `Upload.build`, `OpusEncoder` and the retry rules are ready for that. A release build may also encode faster: the
+  measured build was a debug one.
+- Tested on the Android 14 emulator against the mock backend, by playing recorded speech into its microphone:
+  record, trim, compress, upload, copy. With no signal a note was saved as `.ogg`, and was sent with the next
+  dictation, together with an old `.wav`.
+- **A bad compressed file cannot cost a note.** An encoding that stops short of the end counts as failed. If the
+  server answers with an error, the note goes again as WAV, and the WAV is what is kept. One saved recording the
+  server cannot use no longer holds up the others.
+- **Second change from the design: Haiku's thinking stays as it was.** Both quicker settings made the text worse, so
+  neither is used. Three rounds of the prompt tests on 2026-12-30, run by Chris:
+
+  | Setting | Corrections fixed in two very long notes, new prompt | Time for those notes | Other problem |
+  |---|---|---|---|
+  | As deployed (default) | 5 of 6 | 4.5 to 7.5 s | |
+  | Low effort | 3 of 10 | 2.8 to 4.7 s | |
+  | Thinking off | not run, 2 of 6 with the old prompt | 2.9 to 4.5 s | Cut "I was thinking" from a short note |
+
+  No setting dropped any part of a long note.
+- **The prompt now knows two more correction phrases**, "actually no" and "no sorry". With the deployed setting the
+  tests went from 85 of 90 to 98 of 99. Three short cases were added, one where "actually no" is not a correction.
+- **Idea for making long notes quicker, not built:** clean them in pieces of about 1,400 characters at the same time.
+  Every case of that length passes and takes under 2 s. It fits I4, which could clean sentences as they are finished.
+- **Not tested:** real speech through Groq as Opus.
+
+**Chris to do for I1, in this order.**
+1. Done: the prompt tests, 98 of 99 with the deployed setting.
+2. Done: deployed on 2026-12-30 from this branch, version `ebc637ed`. To undo it, in `backend/`:
+   `npx wrangler rollback 55676ace-ac59-47b5-89cf-dfe582ae9e05`. Until the branch is merged, do not deploy from `main`.
+3. Done: installed on the phone. The token, permissions and accessibility service were kept.
+4. Done for a long note, 2026-12-30: 238.5 s of audio, 3,665 characters, cleaned and pasted into Keep. No short note
+   was recorded in the timings yet. To read them:
+   `adb shell cat /sdcard/Android/data/app.dictation/files/timings.log`.
+
+**Where the time went in that note, from stop to text (Wi-Fi):**
+
+| Part | Time | Share |
+|---|---|---|
+| Finding and trimming silence, on the phone | 3.7 s | 34% |
+| Upload and answer | 0.6 s | 5% |
+| Transcription | 0.8 s | 7% |
+| Cleanup | 5.4 s | 50% |
+| Stopping the recorder and pasting | 0.3 s | 3% |
+| **Total** | **10.8 s** | |
+
+- **Trimming was not known to be slow.** I3 should find speech while recording, so none of it is left at the end.
+- **Cleanup in pieces** is the other half. See the idea above.
+- **Compression would have made this note slower:** seconds of encoding to save part of 0.6 s. It is for weak signal.
+
+**I2 to I5.** Not designed.
