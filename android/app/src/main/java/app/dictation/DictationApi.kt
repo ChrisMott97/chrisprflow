@@ -7,7 +7,14 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 sealed interface DictateResult {
-    data class Ok(val text: String, val empty: Boolean, val cleaned: Boolean) : DictateResult
+    /** [asrMs] and [cleanupMs] are the server's own timings, 0 when it does not report them. */
+    data class Ok(
+        val text: String,
+        val empty: Boolean,
+        val cleaned: Boolean,
+        val asrMs: Int,
+        val cleanupMs: Int,
+    ) : DictateResult
 
     /** Show the error; the audio is not worth keeping (401, 413, 415). */
     data class Fatal(val message: String) : DictateResult
@@ -42,10 +49,13 @@ object DictationApi {
             when {
                 code == 200 -> {
                     val json = JSONObject(body)
+                    val ms = json.optJSONObject("ms")
                     DictateResult.Ok(
                         text = json.optString("text"),
                         empty = json.optBoolean("empty"),
                         cleaned = json.optBoolean("cleaned", true),
+                        asrMs = ms?.optInt("asr") ?: 0,
+                        cleanupMs = ms?.optInt("cleanup") ?: 0,
                     )
                 }
                 code in 400..499 -> DictateResult.Fatal("$code ${errorText(body)}")
