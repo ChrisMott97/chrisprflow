@@ -31,6 +31,7 @@ class InsertionService : AccessibilityService() {
     private val settle = Runnable { publishFocus() }
 
     override fun onServiceConnected() {
+        Recovery.start(this) // After the phone was restarted, also when the bubble is off.
         instance = this
         publishFocus()
         // The system starts this service at boot, so the bubble comes back without opening the app.

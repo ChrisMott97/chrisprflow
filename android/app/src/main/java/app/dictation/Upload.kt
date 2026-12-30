@@ -18,8 +18,10 @@ class Upload(val bytes: ByteArray, val contentType: String, val extension: Strin
 
         fun wav(pcm: ByteArray) = of(Wav.wrap(pcm), "wav")
 
+        fun isOne(f: File) = f.extension in TYPES
+
         /** A saved recording, or null when the file is not one. */
-        fun fromFile(f: File): Upload? = if (f.extension in TYPES) of(f.readBytes(), f.extension) else null
+        fun fromFile(f: File): Upload? = if (isOne(f)) of(f.readBytes(), f.extension) else null
 
         private fun of(bytes: ByteArray, extension: String) = Upload(bytes, TYPES.getValue(extension), extension)
     }

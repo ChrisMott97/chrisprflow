@@ -55,4 +55,5 @@ dependencies {
     // Silero VAD (ONNX model bundled, runs on onnxruntime-android).
     implementation("com.github.gkonovalov.android-vad:silero:2.0.10")
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20250517") // Android's own is an empty shell in unit tests.
 }

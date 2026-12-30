@@ -3,6 +3,8 @@ package app.dictation
 import java.io.File
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -78,4 +80,38 @@ class RecoveryTest {
 
     @Test
     fun withNoFolderThereIsNothingToDo() = Recovery.rescue(File(tmp.root, "none"), pending, { null }) { it }
+
+    /** A file where the folder should be fails every write, like a phone without space. */
+    private fun fullStorage() = pending.writeText("")
+
+    @Test
+    fun withFullStorageALeftoverStaysForNextTime() {
+        leftover("7.pcm")
+        fullStorage()
+        rescue()
+        assertEquals(listOf("7.again"), names(recording))
+    }
+
+    @Test
+    fun aRecordingThatWasNotSentIsSwappedForTheOneToSend() {
+        val copy = leftover("8.pcm")
+        assertTrue(Recovery.keep(pending, copy, Upload.wav(trimmed), twoSeconds.size))
+        assertEquals(listOf("8.wav"), names(pending))
+        assertEquals(emptyList<String>(), names(recording))
+    }
+
+    @Test
+    fun withFullStorageTheCopyMadeWhileRecordingIsKept() {
+        fullStorage()
+        assertTrue(Recovery.keep(pending, leftover("9.pcm"), Upload.wav(trimmed), twoSeconds.size))
+        assertEquals(listOf("9.pcm"), names(recording))
+    }
+
+    @Test
+    fun aCopyThatIsCutShortDoesNotCountAsSaved() {
+        fullStorage()
+        val copy = leftover("10.pcm", twoSeconds.copyOf(20_000))
+        assertFalse(Recovery.keep(pending, copy, Upload.wav(trimmed), twoSeconds.size))
+        assertEquals(listOf("10.pcm"), names(recording)) // Part of it is better than nothing.
+    }
 }

@@ -11,6 +11,7 @@ import android.content.Intent
 object Notices {
     private const val CHANNEL = "result"
     private const val LATEST = 2
+    private const val WAITING = 4 // 3 is the bubble's.
 
     /** Shows [text]. Each [id] replaces its own last notification. */
     fun result(ctx: Context, text: String, id: Int = LATEST) {
@@ -28,6 +29,11 @@ object Notices {
                 .build(),
         )
     }
+
+    /** Says that a recording is waiting to be sent. Stays until none is. */
+    fun waiting(ctx: Context, text: String) = result(ctx, text, WAITING)
+
+    fun clearWaiting(ctx: Context) = ctx.getSystemService(NotificationManager::class.java).cancel(WAITING)
 
     fun clearLatest(ctx: Context) = ctx.getSystemService(NotificationManager::class.java).cancel(LATEST)
 

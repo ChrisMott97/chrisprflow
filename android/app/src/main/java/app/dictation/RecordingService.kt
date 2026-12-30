@@ -12,6 +12,7 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.SystemClock
+import android.widget.Toast
 import java.io.File
 import java.time.Instant
 import java.util.concurrent.Executors
@@ -20,7 +21,7 @@ import java.util.concurrent.Executors
  * Microphone foreground service. START records, and [LiveRecording] prepares the audio meanwhile. STOP (or the
  * 10 minute cap) ends the recording, uploads it and hands the text to [InsertionService], which inserts it into the
  * focused field or leaves it on the clipboard, in which case a notification is posted. After a successful
- * upload [Recovery] sends what earlier failures left behind.
+ * upload [Recovery] sends what earlier failures left behind. Without signal, [RetryJob] does that when it is back.
  */
 class RecordingService : Service() {
     private val recorder = Recorder()
@@ -81,8 +82,11 @@ class RecordingService : Service() {
         }
         DictationState.update(Phase.PROCESSING, "Transcribing…")
         notify(ONGOING_ID, ongoing("Transcribing…"))
+        val slow = Runnable { if (copy.length() >= pcm.size) say(SLOW) }
+        main.postDelayed(slow, SLOW_MS)
         worker.execute {
             process(live, copy, pcm, stoppedAt)
+            main.removeCallbacks(slow)
             main.post {
                 // The next recording can already be running: it is allowed as soon as the text is in.
                 if (active == copy) active = null
@@ -145,29 +149,22 @@ class RecordingService : Service() {
                 }
                 Recovery.start(this)
             }
-            is DictateResult.Fatal -> {
-                copy.delete()
-                record("rejected")
-                DictationState.update(Phase.IDLE, "Error: ${outcome.message}")
-                Notices.result(this, "Error: ${outcome.message}")
-            }
             is DictateResult.Retryable -> {
-                saveForRetry(copy, upload)
+                val saved = Recovery.keep(Recovery.pendingDir(this), copy, upload, pcm.size)
                 record("failed")
-                DictationState.update(Phase.IDLE, "Error: ${outcome.message}. Audio saved.")
-                Notices.result(this, "Error: ${outcome.message}. Audio saved for retry.")
+                if (outcome.noSignal) RetryJob.schedule(this)
+                val notice = Sending.notice(outcome, saved)
+                DictationState.update(Phase.IDLE)
+                Notices.waiting(this, notice)
+                main.post { say(notice) }
             }
         }
     }
 
-    /** Swaps [copy], made while recording, for the one that is ready to send. If that fails, Recovery uses the copy. */
-    private fun saveForRetry(copy: File, upload: Upload) {
-        try {
-            Recovery.save(Recovery.pendingDir(this), copy.nameWithoutExtension, upload)
-            copy.delete()
-        } catch (e: Exception) {
-            // Most likely the storage is full.
-        }
+    /** Shows [text] over whatever app is open, and in this one. */
+    private fun say(text: String) {
+        DictationState.update(status = text)
+        Toast.makeText(applicationContext, text, Toast.LENGTH_LONG).show()
     }
 
     private fun endService() {
@@ -224,6 +221,8 @@ class RecordingService : Service() {
         private const val CH_ONGOING = "ongoing"
         private const val ONGOING_ID = 1
         private const val MIN_SECONDS = 0.5
+        private const val SLOW_MS = 12_000L // A note of four minutes takes less with a good connection.
+        private const val SLOW = "This is taking a while. Your note is saved on this phone."
         const val MAX_RECORDING_MS = 10 * 60 * 1000L
 
         fun start(ctx: Context) {

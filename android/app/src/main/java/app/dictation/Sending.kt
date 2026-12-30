@@ -21,21 +21,32 @@ object Sending {
         return wav to send(wav)
     }
 
+    /** What to tell Chris after [failure]. [saved] is false when the phone had no space for the whole recording. */
+    fun notice(failure: DictateResult.Retryable, saved: Boolean): String {
+        val what = if (failure.noSignal) "No signal" else "Error: ${failure.message}"
+        return when {
+            !saved -> "$what, and no space on the phone to save it."
+            failure.noSignal -> "$what. Saved, will send later."
+            else -> "$what. Saved, will try again with the next dictation."
+        }
+    }
+
     /**
      * Sends saved recordings in the order given. One the server cannot use stays for next time and does
-     * not hold up the rest. With no network, or a rejected token, the others are left alone too.
+     * not hold up the rest. With no network, or a rejected token, the others are left alone too. [onText] has to
+     * store the text: the recording is deleted after it. Returns true when the rest is waiting for signal.
      */
-    fun saved(files: List<File>, send: (Upload) -> DictateResult, onText: (String) -> Unit) {
+    fun saved(files: List<File>, send: (Upload) -> DictateResult, onText: (File, String) -> Unit): Boolean {
         for (f in files) {
             val upload = Upload.fromFile(f) ?: continue
             when (val outcome = send(upload)) {
                 is DictateResult.Ok -> {
+                    if (!outcome.empty) onText(f, outcome.text)
                     f.delete()
-                    if (!outcome.empty) onText(outcome.text)
                 }
-                is DictateResult.Fatal -> f.delete()
-                is DictateResult.Retryable -> if (!outcome.tryAnother) return
+                is DictateResult.Retryable -> if (!outcome.tryAnother) return outcome.noSignal
             }
         }
+        return false
     }
 }
