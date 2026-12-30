@@ -20,11 +20,29 @@ android {
         applicationId = "app.dictation"
         minSdk = 34
         targetSdk = 36
-        versionCode = 5
-        versionName = "i1"
+        // Set by .github/workflows/android.yml. A build on the Mac is "dev".
+        versionCode = (System.getenv("VERSION_CODE") ?: "5").toInt()
+        versionName = System.getenv("VERSION_NAME") ?: "dev"
         val baseUrl = local.getProperty("dictation.baseUrl", "https://dictation.chrisamott97.workers.dev")
         buildConfigField("String", "BASE_URL", "\"$baseUrl\"")
     }
+    signingConfigs {
+        // The app on the phone is signed with the debug key of Chris's Mac, and only the same key can update it.
+        // On the Mac this is the default file. The GitHub build gets a copy from a repository secret.
+        getByName("debug") {
+            System.getenv("DICTATION_KEYSTORE")?.let { storeFile = file(it) }
+        }
+    }
+    buildTypes {
+        release {
+            isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("debug")
+            // The ONNX library is about 20 MB for each processor type. The phone needs only this one.
+            ndk { abiFilters += "arm64-v8a" }
+        }
+    }
+    // The unit tests run before every release instead.
+    lint { checkReleaseBuilds = false }
     buildFeatures { buildConfig = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
