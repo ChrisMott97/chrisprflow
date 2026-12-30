@@ -245,6 +245,19 @@ on Chris's phone.
 - **Not checked yet:** a real long note. Chris chose to merge without it. After the next one of over two minutes, look
   at `cleanup_ms` and `cleaned` in D1.
 
-**I2.** Design approved by Chris on 2026-12-30. Being built, branch `worktree-i2-release`.
+**I2.** Design approved by Chris on 2026-12-30. Built on branch `worktree-i2-release`. Nothing pushed, no secrets set.
+
+- A release build made on the Mac passes `android/check-apk.sh`: right key, 22 MB instead of 79 MB. The check refused an APK
+  with another key, one with another version code, and a debug build.
+- On the emulator, the release build installed over the app that is on the phone now. The token, address, permissions,
+  accessibility service and bubble were kept, and a 12 s dictation worked against the mock backend.
+- **Not tested:** the workflows on GitHub, and Obtainium.
+
+**To do for I2, in this order.**
+1. Chris: back up `~/.android/debug.keystore` in a password manager. If it is lost, the app cannot be updated again
+   without uninstalling it.
+2. Chris: set the repository secret `CLOUDFLARE_API_TOKEN`.
+3. With Chris's OK: set the secrets `KEYSTORE_BASE64` and `CLOUDFLARE_ACCOUNT_ID`, merge and push.
+4. Chris: add the repo to Obtainium and install the first release over the app.
 
 **I3 to I5.** Not designed.

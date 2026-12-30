@@ -12,4 +12,9 @@ Android dictation client. Plan: `docs/dictation-plan-d-android.md`. Real backend
 - If the phone and an emulator are both attached, pass `-s <serial>`, or set `ANDROID_SERIAL` for Gradle's `installDebug`
 - `install -r` keeps the accessibility service enabled; it rebinds by itself after a few seconds
 - Install: `adb -s <serial> install -r app/build/outputs/apk/debug/app-debug.apk`
+- **Releases:** a push to `main` that changes `android/` builds a signed release on GitHub (`.github/workflows/android.yml`),
+  and Obtainium installs it on the phone. Never change the signing key: only the same key can update the app
+- A test build over a release needs the version code that is on the phone, and the next release then replaces it:
+  `VERSION_CODE=<code> ./gradlew installDebug`. Read it with `adb -s <serial> shell dumpsys package app.dictation | grep versionCode`
+- `./check-apk.sh <apk> <version code>` checks that the phone can install a release build (needs `ANDROID_HOME`)
 - Config: `android/local.properties` (git-ignored, never read it) holds `sdk.dir` and optionally `dictation.baseUrl`
