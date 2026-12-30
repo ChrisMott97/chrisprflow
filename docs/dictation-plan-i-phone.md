@@ -256,6 +256,6 @@ on Chris's phone.
   public logs.
 - **To undo a backend deploy:** `npx wrangler rollback <version>` in `backend/`, then revert the commit, or the next push
   deploys it again.
-- **Not tested yet:** installing through Obtainium on the phone.
+- Installed on the phone through Obtainium, over the old app. Chris reports that all of it works.
 
 **I3 to I5.** Not designed.
