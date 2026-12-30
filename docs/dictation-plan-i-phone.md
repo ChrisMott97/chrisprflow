@@ -35,8 +35,7 @@ this work. The phone app should feel nicer to use, never lose a recording, and b
 
 - **I2.** Designed below.
 - **I3a.** Safer and faster recording. Designed below.
-- **I3b.** The bubble. Chris picks the look from a mock-up page (three styles: Ember, Tide, Signal; calm or lively
-  movement). Agreed so far:
+- **I3b.** The bubble. Chris picks the look from a mock-up page (see Status; calm or lively movement). Agreed so far:
   - Momentum: thrown, it glides and settles against the nearest side.
   - Drag it to a target at the bottom to snooze it for an hour. The bubble's notification gets a "Bring back" button.
     The Quick Settings tile keeps working while it is snoozed.
@@ -299,5 +298,12 @@ on Chris's phone.
 - **Not tested:** on Chris's phone, and a real voice as Opus through Groq.
 
 **I3b.** Mock-up made, waiting for Chris's choice.
+
+- First round, 2026-12-30: Signal is out, too plain. Ember while talking is right: the shape itself changes, not only the
+  colours. Tide is right when idle. Both were too chaotic when tapped, and Tide's waves were too fast.
+- The cause was in the mock-up: animation speed was multiplied by the total time, so each change of state made it race.
+  In the app, add up speed over time instead.
+- Second round: Ember, Tide, Mercury (liquid metal, drops break off) and Ferro (ferrofluid spikes), each with three ways
+  to show that it is working after stop: Breathe, Gather, and Crust, Fill or Ripple.
 
 **I4 and I5.** Not designed.
