@@ -27,19 +27,21 @@ this work. The phone app should feel nicer to use, never lose a recording, and b
 | I1 | Speed fixes. Designed below | `backend/`, `prompt/`, `android/` |
 | I1b | Clean long notes in pieces. Designed below | `backend/`, `prompt/` |
 | I2 | Release pipeline: GitHub builds, Obtainium installs | `.github/`, `android/` |
-| I3 | Bubble: momentum, new look, snooze, recording saved to disk as it is made | `android/` |
+| I3a, I3b | Bubble: momentum, new look, snooze, recording saved to disk as it is made | `android/` |
 | I4 | Live words panel | `backend/`, `android/` |
 | I5 | App redesign: settings, snooze length, last 50 dictations, timings | `android/` |
 
 ### Decided so far for I2 to I5
 
 - **I2.** Designed below.
-- **I3.** Drag the bubble to the bottom of the screen to snooze it. The Quick Settings tile keeps
-  working while it is snoozed. The bubble's notification gets a "Bring back" button.
-  Show how long the recording has been running, by the bubble and in the recording notification, and make it
-  stand out as the 10 minute limit gets close. Asked for by Chris on 2026-12-30, minor.
-  To settle in its design: today a rejected token (401) deletes the recording, and a recording is lost if the app is
-  killed while recording or processing.
+- **I3a.** Safer and faster recording. Designed below.
+- **I3b.** The bubble. Chris picks the look from a mock-up page (three styles: Ember, Tide, Signal; calm or lively
+  movement). Agreed so far:
+  - Momentum: thrown, it glides and settles against the nearest side.
+  - Drag it to a target at the bottom to snooze it for an hour. The bubble's notification gets a "Bring back" button.
+    The Quick Settings tile keeps working while it is snoozed.
+  - A timer by the bubble and in the recording notification. It changes colour in the last minute before the 10 minute
+    limit.
 - **I4.** Words are never typed live into another app. They show in a panel of one or two lines,
   almost the width of the screen, above the bubble. It is for viewing only, so it never takes focus
   from the note. Only the final cleaned text is inserted. Try AssemblyAI in a throwaway version
@@ -160,6 +162,27 @@ move the app to another key later without a reinstall (`apksigner rotate`).
 through Obtainium then need a free limited distribution account, or the "advanced flow" setting on the phone. Installs
 over adb are not affected. It is not known whether a debug key can be registered; if not, move to a new key first.
 
+## I3a: safer and faster recording
+
+**Goal.** No recording is lost once it has started, and almost no wait on the phone after stop. Trimming was 3.7 s of the
+10.8 s measured in I1.
+**Must not happen.** A failure in the new work costs a dictation. Every step falls back to what the app did before.
+
+1. **While recording**, the microphone thread hands each piece of audio to a second thread, which:
+   - adds it to a file in `files/recording/`, so a killed app loses about a second at most;
+   - runs the speech detector on it and trims silence, by the same rules as before;
+   - compresses the trimmed audio as Ogg Opus.
+2. **After stop**, only the last moments are left to do. If the detector failed, the audio goes untrimmed. If the encoder
+   failed, it goes as WAV.
+3. **Recovery.** The recording file is deleted once the text has arrived, the audio is saved for a retry, or there was
+   nothing in it. One that is still there when the app starts is trimmed, sent, and shown as "Recovered". A file that was
+   already being recovered when the app died is sent untrimmed, so a bad file cannot crash the app on every start.
+4. **A rejected token (401, 403) or a rate limit (429) keeps the recording**, and stops sending the other saved ones.
+   Before, a 401 deleted it. Recordings the server can never use (413, 415) are still dropped.
+5. Saved recordings are also tried when the app opens, not only after the next dictation.
+
+**Check before compressed audio is switched on:** the same recordings through real Groq as WAV and as Opus.
+
 ## Status
 
 **I1.** Built on 2026-12-30 and merged. Build plan: `dictation-plan-i1-build.md`. The backend is
@@ -258,4 +281,8 @@ on Chris's phone.
   deploys it again.
 - Installed on the phone through Obtainium, over the old app. Chris reports that all of it works.
 
-**I3 to I5.** Not designed.
+**I3a.** Design approved by Chris on 2026-12-30. Being built, branch `worktree-i3a-recording`.
+
+**I3b.** Mock-up made, waiting for Chris's choice.
+
+**I4 and I5.** Not designed.
