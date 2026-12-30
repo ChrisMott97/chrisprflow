@@ -11,12 +11,12 @@ class SendingTest {
     @get:Rule val tmp = TemporaryFolder()
 
     private val pcm = ByteArray(320_000)
-    private val ogg = Upload.build(pcm) { byteArrayOf(1, 2, 3) }
+    private val ogg = Upload.build(pcm, byteArrayOf(1, 2, 3))
     private val sent = mutableListOf<String>()
 
     private val ok = DictateResult.Ok("hello", empty = false, cleaned = true, asrMs = 1, cleanupMs = 1)
-    private val serverError = DictateResult.Retryable("502", reachedServer = true)
-    private val noNetwork = DictateResult.Retryable("timeout", reachedServer = false)
+    private val serverError = DictateResult.Retryable("502", tryAnother = true)
+    private val noNetwork = DictateResult.Retryable("timeout", tryAnother = false)
 
     private fun saved(name: String): File = tmp.newFile(name).apply { writeBytes(byteArrayOf(7)) }
     private fun left() = tmp.root.list()!!.sorted()
@@ -59,6 +59,12 @@ class SendingTest {
     fun savedFilesWaitWhenThereIsNoNetwork() {
         Sending.saved(listOf(saved("1.ogg"), saved("2.wav")), send = { sent += it.contentType; noNetwork }, onText = {})
         assertEquals(1, sent.size)
+        assertEquals(listOf("1.ogg", "2.wav"), left())
+    }
+
+    @Test
+    fun aRejectedTokenKeepsEverySavedFile() {
+        Sending.saved(listOf(saved("1.ogg"), saved("2.wav")), send = { DictationApi.failure(401, "no") }, onText = {})
         assertEquals(listOf("1.ogg", "2.wav"), left())
     }
 

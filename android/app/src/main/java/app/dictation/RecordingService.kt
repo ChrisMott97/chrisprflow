@@ -17,13 +17,14 @@ import java.time.Instant
 import java.util.concurrent.Executors
 
 /**
- * Microphone foreground service. START records, STOP (or the 10 minute cap) ends the recording,
- * trims silence, uploads and hands the text to [InsertionService], which inserts it into the focused
- * field or leaves it on the clipboard, in which case a notification is posted. After a successful
- * upload it retries recordings saved by earlier failures.
+ * Microphone foreground service. START records, and [LiveRecording] prepares the audio meanwhile. STOP (or the
+ * 10 minute cap) ends the recording, uploads it and hands the text to [InsertionService], which inserts it into the
+ * focused field or leaves it on the clipboard, in which case a notification is posted. After a successful
+ * upload [Recovery] sends what earlier failures left behind.
  */
 class RecordingService : Service() {
     private val recorder = Recorder()
+    private var live: LiveRecording? = null
     private val worker = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
     private val capRunnable = Runnable { finishRecording() }
@@ -40,13 +41,20 @@ class RecordingService : Service() {
 
     private fun startRecording() {
         if (DictationState.phase != Phase.IDLE) return
-        ensureChannels()
+        ensureChannel()
         startForeground(
             ONGOING_ID, ongoing("Recording…"), ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE,
         )
+        // Made active before the file exists, so that Recovery never takes it for a leftover.
+        val copy = File(Recovery.recordingDir(this), "${System.currentTimeMillis()}.pcm")
+        active = copy
+        val live = LiveRecording(copy, { SileroVad(this) }, { OpusEncoder(cacheDir) })
+        this.live = live
         try {
-            recorder.start()
+            recorder.start(live::add)
         } catch (e: Exception) {
+            live.abandon(deleteCopy = true)
+            active = null
             DictationState.update(Phase.IDLE, "Cannot record: ${e.message}")
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
@@ -61,7 +69,11 @@ class RecordingService : Service() {
         val stoppedAt = SystemClock.elapsedRealtime()
         main.removeCallbacks(capRunnable)
         val pcm = recorder.stop()
+        val live = live!!
+        val copy = active!!
         if (Wav.durationSeconds(pcm) < MIN_SECONDS) {
+            live.abandon(deleteCopy = true)
+            active = null
             DictationState.update(Phase.IDLE, "Too short, discarded")
             endService()
             return
@@ -69,44 +81,40 @@ class RecordingService : Service() {
         DictationState.update(Phase.PROCESSING, "Transcribing…")
         notify(ONGOING_ID, ongoing("Transcribing…"))
         worker.execute {
-            process(pcm, stoppedAt)
-            main.post { endService() }
+            process(live, copy, pcm, stoppedAt)
+            main.post {
+                // The next recording can already be running: it is allowed as soon as the text is in.
+                if (active == copy) active = null
+                if (DictationState.phase == Phase.IDLE) endService()
+            }
         }
     }
 
-    /** [stoppedAt] is when the recording ended, on the [SystemClock.elapsedRealtime] clock. */
-    private fun process(pcm: ByteArray, stoppedAt: Long) {
-        val trimStart = SystemClock.elapsedRealtime()
-        val flags = try {
-            SileroVad.classify(this, pcm)
-        } catch (e: Throwable) {
-            null // VAD failed: send the audio untrimmed rather than lose it.
-        }
-        if (flags != null && flags.none { it }) {
+    /** [copy] is the file of this recording. [stoppedAt] is when it ended, on the [SystemClock.elapsedRealtime] clock. */
+    private fun process(live: LiveRecording, copy: File, pcm: ByteArray, stoppedAt: Long) {
+        val prepareStart = SystemClock.elapsedRealtime()
+        val ready = live.finish(pcm)
+        if (!ready.hasSpeech) {
+            copy.delete()
             DictationState.update(Phase.IDLE, "No speech found")
-            postResult("No speech found")
+            Notices.result(this, "No speech found")
             return
         }
-        val trimmed = if (flags != null) SilenceTrimmer.trim(pcm, flags) else pcm
-        val encodeStart = SystemClock.elapsedRealtime()
-        // Not Upload.build, which compresses. On a Galaxy S24+ that took 3.7 to 5.5 s for a two minute note, more
-        // than it saves on most connections. It has to happen while recording to be worth it: step I3.
-        val built = Upload.wav(trimmed)
+        val built = Upload.build(ready.trimmed, ready.ogg)
         val requestStart = SystemClock.elapsedRealtime()
-        val (upload, outcome) = Sending.fresh(built, trimmed) { DictationApi.dictate(this, it) }
+        val (upload, outcome) = Sending.fresh(built, ready.trimmed) { DictationApi.dictate(this, it) }
         val requestEnd = SystemClock.elapsedRealtime()
 
         fun record(result: String, asrMs: Int = 0, cleanupMs: Int = 0) {
             val timing = Timing(
                 result = result,
                 stopToTextMs = SystemClock.elapsedRealtime() - stoppedAt,
-                trimMs = encodeStart - trimStart,
-                encodeMs = requestStart - encodeStart,
+                prepareMs = requestStart - prepareStart,
                 requestMs = requestEnd - requestStart,
                 asrMs = asrMs,
                 cleanupMs = cleanupMs,
                 uploadBytes = upload.bytes.size,
-                audioSeconds = Wav.durationSeconds(trimmed),
+                audioSeconds = Wav.durationSeconds(ready.trimmed),
                 format = upload.extension,
             )
             // Not filesDir: adb can read this folder in a release build too.
@@ -115,10 +123,11 @@ class RecordingService : Service() {
 
         when (outcome) {
             is DictateResult.Ok -> {
+                copy.delete()
                 if (outcome.empty) {
                     record("empty", outcome.asrMs, outcome.cleanupMs)
                     DictationState.update(Phase.IDLE, "No speech found")
-                    postResult("No speech found")
+                    Notices.result(this, "No speech found")
                 } else {
                     val path = InsertionService.insert(this, outcome.text)
                     record(if (outcome.cleaned) "ok" else "uncleaned", outcome.asrMs, outcome.cleanupMs)
@@ -131,36 +140,34 @@ class RecordingService : Service() {
                         Phase.IDLE, if (outcome.cleaned) what else "$what (cleanup skipped)", outcome.text,
                     )
                     // The notification is for text that did not reach a field.
-                    if (path == InsertPath.CLIPBOARD) postResult(outcome.text) else cancelResult()
+                    if (path == InsertPath.CLIPBOARD) Notices.result(this, outcome.text) else Notices.clearLatest(this)
                 }
-                retryPending()
+                Recovery.start(this)
             }
             is DictateResult.Fatal -> {
+                copy.delete()
                 record("rejected")
                 DictationState.update(Phase.IDLE, "Error: ${outcome.message}")
-                postResult("Error: ${outcome.message}")
+                Notices.result(this, "Error: ${outcome.message}")
             }
             is DictateResult.Retryable -> {
-                saveForRetry(upload)
+                saveForRetry(copy, upload)
                 record("failed")
                 DictationState.update(Phase.IDLE, "Error: ${outcome.message}. Audio saved.")
-                postResult("Error: ${outcome.message}. Audio saved for retry.")
+                Notices.result(this, "Error: ${outcome.message}. Audio saved for retry.")
             }
         }
     }
 
-    /** Sends saved recordings, oldest first. */
-    private fun retryPending() {
-        val files = pendingDir().listFiles()?.sortedBy { it.name } ?: return
-        // Not the clipboard: that holds the newer dictation.
-        Sending.saved(files, { DictationApi.dictate(this, it) }) { postResult("Recovered: $it", id = nextId()) }
+    /** Swaps [copy], made while recording, for the one that is ready to send. If that fails, Recovery uses the copy. */
+    private fun saveForRetry(copy: File, upload: Upload) {
+        try {
+            Recovery.save(Recovery.pendingDir(this), copy.nameWithoutExtension, upload)
+            copy.delete()
+        } catch (e: Exception) {
+            // Most likely the storage is full.
+        }
     }
-
-    private fun saveForRetry(upload: Upload) {
-        File(pendingDir().apply { mkdirs() }, "${System.currentTimeMillis()}.${upload.extension}").writeBytes(upload.bytes)
-    }
-
-    private fun pendingDir() = File(filesDir, "pending")
 
     private fun endService() {
         stopForeground(STOP_FOREGROUND_REMOVE)
@@ -169,26 +176,21 @@ class RecordingService : Service() {
 
     override fun onDestroy() {
         main.removeCallbacks(capRunnable)
-        if (DictationState.phase == Phase.RECORDING) recorder.stop()
+        if (DictationState.phase == Phase.RECORDING) {
+            recorder.stop()
+            live?.abandon(deleteCopy = false) // Recovery sends it the next time it runs.
+            active = null
+        }
         if (DictationState.phase != Phase.PROCESSING) DictationState.update(Phase.IDLE)
         worker.shutdown()
         super.onDestroy()
     }
 
-    private fun ensureChannels() {
-        val nm = getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(
+    private fun ensureChannel() {
+        getSystemService(NotificationManager::class.java).createNotificationChannel(
             NotificationChannel(CH_ONGOING, "Recording", NotificationManager.IMPORTANCE_LOW),
         )
-        nm.createNotificationChannel(
-            NotificationChannel(CH_RESULT, "Results", NotificationManager.IMPORTANCE_DEFAULT),
-        )
     }
-
-    private fun open() = PendingIntent.getActivity(
-        this, 0, Intent(this, MainActivity::class.java),
-        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-    )
 
     private fun ongoing(text: String): Notification {
         val b = Notification.Builder(this, CH_ONGOING)
@@ -196,7 +198,7 @@ class RecordingService : Service() {
             .setContentTitle("Dictation")
             .setContentText(text)
             .setOngoing(true)
-            .setContentIntent(open())
+            .setContentIntent(Notices.openApp(this))
         if (DictationState.phase == Phase.RECORDING || text.startsWith("Recording")) {
             val stop = PendingIntent.getService(
                 this, 1, Intent(this, RecordingService::class.java).setAction(ACTION_STOP),
@@ -207,37 +209,19 @@ class RecordingService : Service() {
         return b.build()
     }
 
-    private fun postResult(text: String, id: Int = RESULT_ID) {
-        notify(
-            id,
-            Notification.Builder(this, CH_RESULT)
-                .setSmallIcon(R.drawable.ic_mic)
-                .setContentTitle("Dictation")
-                .setContentText(text)
-                .setStyle(Notification.BigTextStyle().bigText(text))
-                .setAutoCancel(true)
-                .setContentIntent(open())
-                .build(),
-        )
-    }
-
-    private fun cancelResult() {
-        getSystemService(NotificationManager::class.java).cancel(RESULT_ID)
-    }
-
     private fun notify(id: Int, n: Notification) {
         getSystemService(NotificationManager::class.java).notify(id, n)
     }
 
-    private fun nextId() = (System.currentTimeMillis() % 100_000).toInt() + 100
-
     companion object {
+        /** The file of the recording that is running or being processed. */
+        @Volatile var active: File? = null
+            private set
+
         const val ACTION_START = "app.dictation.START"
         const val ACTION_STOP = "app.dictation.STOP"
         private const val CH_ONGOING = "ongoing"
-        private const val CH_RESULT = "result"
         private const val ONGOING_ID = 1
-        private const val RESULT_ID = 2
         private const val MIN_SECONDS = 0.5
         const val MAX_RECORDING_MS = 10 * 60 * 1000L
 

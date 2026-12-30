@@ -15,7 +15,7 @@ object Sending {
         send: (Upload) -> DictateResult,
     ): Pair<Upload, DictateResult> {
         val first = send(upload)
-        val serverFailed = first is DictateResult.Retryable && first.reachedServer
+        val serverFailed = first is DictateResult.Retryable && first.tryAnother
         if (!serverFailed || upload.extension == "wav") return upload to first
         val wav = Upload.wav(pcm)
         return wav to send(wav)
@@ -23,7 +23,7 @@ object Sending {
 
     /**
      * Sends saved recordings in the order given. One the server cannot use stays for next time and does
-     * not hold up the rest. With no network the others are left alone too.
+     * not hold up the rest. With no network, or a rejected token, the others are left alone too.
      */
     fun saved(files: List<File>, send: (Upload) -> DictateResult, onText: (String) -> Unit) {
         for (f in files) {
@@ -34,7 +34,7 @@ object Sending {
                     if (!outcome.empty) onText(outcome.text)
                 }
                 is DictateResult.Fatal -> f.delete()
-                is DictateResult.Retryable -> if (!outcome.reachedServer) return
+                is DictateResult.Retryable -> if (!outcome.tryAnother) return
             }
         }
     }

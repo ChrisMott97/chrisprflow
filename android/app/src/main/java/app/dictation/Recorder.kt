@@ -15,8 +15,9 @@ class Recorder {
     @Volatile
     private var running = false
 
+    /** [onAudio] gets each piece as it is recorded, on the recording thread. */
     @SuppressLint("MissingPermission")
-    fun start() {
+    fun start(onAudio: (ByteArray) -> Unit) {
         val minBuf = AudioRecord.getMinBufferSize(
             Wav.SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT,
         )
@@ -35,6 +36,7 @@ class Recorder {
                 val n = rec.read(buf, 0, buf.size)
                 if (n > 0) {
                     synchronized(pcm) { pcm.write(buf, 0, n) }
+                    onAudio(buf.copyOf(n))
                     DictationState.level = rms(buf, n)
                 }
             }

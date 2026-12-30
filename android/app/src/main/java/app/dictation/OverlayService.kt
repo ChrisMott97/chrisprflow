@@ -41,6 +41,7 @@ class OverlayService : Service() {
                 NOTIF_ID, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE,
             )
             show()
+            Recovery.start(this) // The system restarts this service after the app died.
         }
         return START_STICKY
     }

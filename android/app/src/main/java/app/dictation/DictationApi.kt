@@ -16,14 +16,15 @@ sealed interface DictateResult {
         val cleanupMs: Int,
     ) : DictateResult
 
-    /** Show the error; the audio is not worth keeping (401, 413, 415). */
+    /** Show the error; the server can never use this audio (413, 415). */
     data class Fatal(val message: String) : DictateResult
 
     /**
-     * Keep the audio and retry later. [reachedServer] is true when the server answered with an error
-     * (502, other 5xx), and false for no network, a timeout or a missing token.
+     * Keep the audio and retry later. [tryAnother] is true when the server failed on this audio (502, other 5xx), so
+     * another form of it, or another recording, may still work now. It is false for no network, a timeout, a rate
+     * limit, and a missing or rejected token.
      */
-    data class Retryable(val message: String, val reachedServer: Boolean) : DictateResult
+    data class Retryable(val message: String, val tryAnother: Boolean) : DictateResult
 }
 
 object DictationApi {
@@ -61,8 +62,7 @@ object DictationApi {
                         cleanupMs = ms?.optInt("cleanup") ?: 0,
                     )
                 }
-                code in 400..499 -> DictateResult.Fatal("$code ${errorText(body)}")
-                else -> DictateResult.Retryable("$code ${errorText(body)}", true)
+                else -> failure(code, "$code ${errorText(body)}")
             }
         } catch (e: IOException) {
             DictateResult.Retryable(e.message ?: e.javaClass.simpleName, false)
@@ -71,6 +71,13 @@ object DictationApi {
         } finally {
             conn.disconnect()
         }
+    }
+
+    /** What an answer other than 200 means for the recording. */
+    fun failure(code: Int, message: String): DictateResult = when (code) {
+        401, 403, 429 -> DictateResult.Retryable(message, tryAnother = false)
+        in 400..499 -> DictateResult.Fatal(message)
+        else -> DictateResult.Retryable(message, tryAnother = true)
     }
 
     private fun errorText(body: String): String = try {

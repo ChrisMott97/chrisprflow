@@ -16,7 +16,7 @@ class UploadTest {
 
     @Test
     fun usesOggWhenEncodingWorks() {
-        val u = Upload.build(pcm) { byteArrayOf(1, 2, 3) }
+        val u = Upload.build(pcm, byteArrayOf(1, 2, 3))
         assertEquals("audio/ogg", u.contentType)
         assertEquals("ogg", u.extension)
         assertArrayEquals(byteArrayOf(1, 2, 3), u.bytes)
@@ -24,16 +24,15 @@ class UploadTest {
 
     @Test
     fun shortRecordingsAreNotCompressed() {
-        val u = Upload.build(ByteArray(319_998)) { byteArrayOf(1, 2, 3) }
+        val u = Upload.build(ByteArray(319_998), byteArrayOf(1, 2, 3))
         assertEquals("audio/wav", u.contentType)
         assertEquals(320_042, u.bytes.size)
     }
 
     @Test
     fun fallsBackToWav() {
-        val encoders = listOf<(ByteArray) -> ByteArray>({ throw IllegalStateException() }, { ByteArray(0) })
-        for (encode in encoders) {
-            val u = Upload.build(pcm, encode)
+        for (ogg in listOf(null, ByteArray(0))) {
+            val u = Upload.build(pcm, ogg)
             assertEquals("audio/wav", u.contentType)
             assertEquals("wav", u.extension)
             assertEquals(320_044, u.bytes.size)
