@@ -1,5 +1,5 @@
 // Runs every case in cases.jsonl against the Anthropic API using cleanup.md.
-// Usage: node run.ts [--runs N] [--verbose] [--thinking off|low|default]    (needs ANTHROPIC_API_KEY in the environment)
+// Usage: node run.ts [--runs N] [--verbose] [--thinking low|off|default]    (needs ANTHROPIC_API_KEY in the environment)
 import { readFileSync } from "node:fs";
 
 const MODEL = "claude-haiku-5-5";
@@ -34,15 +34,15 @@ const args = process.argv.slice(2);
 const runs = Number(args[args.indexOf("--runs") + 1]) || 1;
 const verbose = args.includes("--verbose");
 
-// "off" is what backend/src/cleanup.ts sends. The others are for comparing.
+// "low" is what backend/src/cleanup.ts sends. The others are for comparing.
 const THINKING: Record<string, object> = {
-  off: { thinking: { type: "disabled" } },
   low: { output_config: { effort: "low" } },
+  off: { thinking: { type: "disabled" } },
   default: {},
 };
-const mode = args.includes("--thinking") ? args[args.indexOf("--thinking") + 1] : "off";
+const mode = args.includes("--thinking") ? args[args.indexOf("--thinking") + 1] : "low";
 if (!(mode in THINKING)) {
-  console.error("--thinking must be off, low or default");
+  console.error("--thinking must be low, off or default");
   process.exit(2);
 }
 

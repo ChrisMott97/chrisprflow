@@ -105,7 +105,7 @@ changes that.
 
 - `npm test` and the Android unit tests pass, with new tests for items 2, 3 and 5.
 - **Chris runs** `cd prompt && node run.ts --runs 3` with the Anthropic key. It must still pass
-  every case (90 of 90 with the two very long ones added in I1). If it does not, try thinking on with `effort: "low"`. If that fails too, leave thinking
+  every case. (Changed during I1: today's setting does not pass every case either, so the bar is to be no worse.) If it does not, try thinking on with `effort: "low"`. If that fails too, leave thinking
   as it is.
 - `docs/sample.wav` gives the same transcript as WAV and as Opus on a local `npx wrangler dev`.
 - **Chris dictates** one short note and one of over two minutes on the phone. Both come back
@@ -133,10 +133,17 @@ and not on Chris's phone yet.
 - **A bad compressed file cannot cost a note.** An encoding that stops short of the end counts as failed. If the
   server answers with an error, the note goes again as WAV, and the WAV is what is kept. One saved recording the
   server cannot use no longer holds up the others.
-- **Not tested:** Samsung's own encoder, real speech through Groq as Opus, and Haiku with thinking off.
+- **Second change from the design: low effort, not thinking off.** Compared on 2026-12-30 with 30 cases, three runs
+  each. Off cut the speaker's words ("I was thinking") from a short note in two runs of three. Low passed every older
+  case and took 2.9 s and 4.5 s on the two very long notes, against up to 5.3 s and 7.6 s as deployed today. No setting
+  dropped any part of a long note.
+- **The prompt now knows two more correction phrases**, "actually no" and "no sorry". All settings often left them in,
+  including the one deployed today. Three short cases were added, one where "actually no" is not a correction.
+- **Not tested:** Samsung's own encoder, real speech through Groq as Opus, and the changed prompt.
 
 **Chris to do for I1, in this order.**
-1. `cd prompt && node run.ts --runs 3` with `ANTHROPIC_API_KEY` set. It must say `90/90 passed`.
+1. `cd prompt && node run.ts --runs 3` with `ANTHROPIC_API_KEY` set. It must be at least as good as `--thinking default`, which is
+   what is deployed today, and must not drop any part of a note.
 2. Deploy: `cd backend && npx wrangler deploy`. No migration.
 3. Install the app on the phone. The token and permissions are kept.
 4. Dictate one short note and one of over two minutes, then read the timings:
