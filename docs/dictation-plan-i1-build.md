@@ -167,10 +167,10 @@ With `npx wrangler dev` running in `backend/`, send both files to `/v1/dictate?c
 
 ### Task 4: Quality check, release and real use
 
-- [ ] **Step 1: Chris runs** `cd prompt && node run.ts --runs 3` with `ANTHROPIC_API_KEY` set. Expected: `84/84 passed`.
+- [ ] **Step 1: Chris runs** `cd prompt && node run.ts --runs 3` with `ANTHROPIC_API_KEY` set. Expected: `90/90 passed`. The review added two cases of 3,000 and 4,900 characters, because the longest before was 1,459 and thinking showed up on long notes.
   - If it fails, replace the `thinking` field with `output_config: { effort: "low" }` in `cleanup.ts`, its test and `run.ts`, and run it again.
   - If that also fails, remove both fields and keep the rest of Task 1.
 - [ ] **Step 2: Deploy the Worker** with `cd backend && npx wrangler deploy`, only after Chris says yes. No migration is needed.
 - [ ] **Step 3: Install the app** with `adb install -r`. The token and permissions are kept.
-- [ ] **Step 4: Chris dictates** one short note and one of over two minutes. Then run `adb shell cat /sdcard/Android/data/app.dictation/files/timings.log`. Expected: two lines with `result=ok` and `format=ogg`.
+- [ ] **Step 4: Chris dictates** one short note and one of over two minutes. Then run `adb shell cat /sdcard/Android/data/app.dictation/files/timings.log`. Expected: two lines with `result=ok`, the long one with `format=ogg`. A note under 10 s goes as `wav`.
 - [ ] **Step 5: Fill in Status** for I1 in `docs/dictation-plan-i-phone.md` with the before and after numbers, add the timings file and `DebugEncodeReceiver` to `android/CLAUDE.md`, and commit both.

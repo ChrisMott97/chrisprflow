@@ -38,6 +38,8 @@ this work. The phone app should feel nicer to use, never lose a recording, and b
   app is uninstalled once, and the token and permissions are set again.
 - **I3.** Drag the bubble to the bottom of the screen to snooze it. The Quick Settings tile keeps
   working while it is snoozed. The bubble's notification gets a "Bring back" button.
+  To settle in its design: today a rejected token (401) deletes the recording, and a recording is lost if the app is
+  killed while recording or processing.
 - **I4.** Words are never typed live into another app. They show in a panel of one or two lines,
   almost the width of the screen, above the bubble. It is for viewing only, so it never takes focus
   from the note. Only the final cleaned text is inserted. Try AssemblyAI in a throwaway version
@@ -103,7 +105,7 @@ changes that.
 
 - `npm test` and the Android unit tests pass, with new tests for items 2, 3 and 5.
 - **Chris runs** `cd prompt && node run.ts --runs 3` with the Anthropic key. It must still pass
-  84 of 84. If it does not, try thinking on with `effort: "low"`. If that fails too, leave thinking
+  every case (90 of 90 with the two very long ones added in I1). If it does not, try thinking on with `effort: "low"`. If that fails too, leave thinking
   as it is.
 - `docs/sample.wav` gives the same transcript as WAV and as Opus on a local `npx wrangler dev`.
 - **Chris dictates** one short note and one of over two minutes on the phone. Both come back
@@ -118,18 +120,23 @@ The Opus encoder set-up, the timings file's exact format and where it is stored.
 **I1.** Built on 2026-12-30, branch `worktree-i1-speed`. Build plan: `dictation-plan-i1-build.md`. Not deployed
 and not on Chris's phone yet.
 
-- Built: everything in the I1 design. `npm test` 46 passed, Android unit tests 22 passed.
+- Built: everything in the I1 design. `npm test` 46 passed, Android unit tests 30 passed.
 - **One change from the design: recordings under 10 s are sent as WAV, not compressed.** Starting the encoder
   takes about 0.2 s, which is more than a short WAV takes to send on most connections. The limit is
   `MIN_COMPRESS_SECONDS` in `Upload.kt`. Tune it from `encode_ms` and `request_ms` once there are real timings.
 - Tested on the Android 14 emulator against the mock backend, by playing recorded speech into its microphone:
   record, trim, compress, upload, copy. With no signal a note was saved as `.ogg`, and was sent with the next
   dictation, together with an old `.wav`.
-- Encoding on the emulator: 0.46 s for a 26 s note, 8.2 s for a 10 minute one. Size is about 16% of the WAV.
+- Encoding on the emulator at the encoder's lowest effort: 0.09 s for a 26 s note, 0.4 s for two minutes. The
+  default effort took four times as long and sounded almost the same. Size is about 17% of the WAV. By these
+  numbers a WAV would only be quicker on an upload faster than about 60 Mbps.
+- **A bad compressed file cannot cost a note.** An encoding that stops short of the end counts as failed. If the
+  server answers with an error, the note goes again as WAV, and the WAV is what is kept. One saved recording the
+  server cannot use no longer holds up the others.
 - **Not tested:** Samsung's own encoder, real speech through Groq as Opus, and Haiku with thinking off.
 
 **Chris to do for I1, in this order.**
-1. `cd prompt && node run.ts --runs 3` with `ANTHROPIC_API_KEY` set. It must say `84/84 passed`.
+1. `cd prompt && node run.ts --runs 3` with `ANTHROPIC_API_KEY` set. It must say `90/90 passed`.
 2. Deploy: `cd backend && npx wrangler deploy`. No migration.
 3. Install the app on the phone. The token and permissions are kept.
 4. Dictate one short note and one of over two minutes, then read the timings:
