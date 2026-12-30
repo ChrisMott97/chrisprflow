@@ -120,7 +120,7 @@ The Opus encoder set-up, the timings file's exact format and where it is stored.
 **I1.** Built on 2026-12-30, branch `worktree-i1-speed`. Build plan: `dictation-plan-i1-build.md`. Not deployed
 and not on Chris's phone yet.
 
-- Built: everything in the I1 design. `npm test` 46 passed, Android unit tests 30 passed.
+- Built: the I1 design, with the two changes below. `npm test` 46 passed, Android unit tests 30 passed.
 - **One change from the design: recordings under 10 s are sent as WAV, not compressed.** Starting the encoder
   takes about 0.2 s, which is more than a short WAV takes to send on most connections. The limit is
   `MIN_COMPRESS_SECONDS` in `Upload.kt`. Tune it from `encode_ms` and `request_ms` once there are real timings.
@@ -147,7 +147,7 @@ and not on Chris's phone yet.
   tests went from 85 of 90 to 98 of 99. Three short cases were added, one where "actually no" is not a correction.
 - **Idea for making long notes quicker, not built:** clean them in pieces of about 1,400 characters at the same time.
   Every case of that length passes and takes under 2 s. It fits I4, which could clean sentences as they are finished.
-- **Not tested:** Samsung's own encoder, real speech through Groq as Opus, and the changed prompt.
+- **Not tested:** Samsung's own encoder, or real speech through Groq as Opus.
 
 **Chris to do for I1, in this order.**
 1. Done: the prompt tests, 98 of 99 with the deployed setting.
