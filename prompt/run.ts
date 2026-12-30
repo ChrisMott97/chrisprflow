@@ -1,6 +1,8 @@
 // Runs every case in cases.jsonl against the Anthropic API using cleanup.md.
-// Usage: node run.ts [--runs N] [--verbose] [--thinking default|low|off]    (needs ANTHROPIC_API_KEY in the environment)
+// Usage: node run.ts [--runs N] [--verbose] [--whole] [--thinking default|low|off]    (needs ANTHROPIC_API_KEY in the environment)
+// Long cases are cleaned in pieces, as the backend does. --whole cleans them in one go, for comparing.
 import { readFileSync } from "node:fs";
+import { CONTINUED_NOTE, joinPieces, splitForCleanup } from "../backend/src/pieces.ts";
 
 const MODEL = "claude-haiku-5-5";
 const MAX_TOKENS = 4096;
@@ -33,6 +35,7 @@ const cases: Case[] = readFileSync(new URL("cases.jsonl", dir), "utf8")
 const args = process.argv.slice(2);
 const runs = Number(args[args.indexOf("--runs") + 1]) || 1;
 const verbose = args.includes("--verbose");
+const whole = args.includes("--whole");
 
 // "default" is what backend/src/cleanup.ts sends. The others are for comparing.
 const THINKING: Record<string, object> = {
@@ -71,6 +74,16 @@ function check(c: Case, out: string): string[] {
 
 async function clean(raw: string) {
   const start = performance.now();
+  const pieces = whole ? [raw] : splitForCleanup(raw);
+  const results = await Promise.all(pieces.map((p, i) => cleanPiece(p, i === 0 ? system : system + CONTINUED_NOTE)));
+  return {
+    text: joinPieces(results.map((r) => r.text)),
+    ms: performance.now() - start,
+    tokens: results.reduce((sum, r) => sum + r.tokens, 0),
+  };
+}
+
+async function cleanPiece(raw: string, system: string) {
   const res = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: { "x-api-key": apiKey!, "anthropic-version": "2023-06-01", "content-type": "application/json" },
@@ -82,7 +95,6 @@ async function clean(raw: string) {
       messages: [{ role: "user", content: `<transcript>${raw}</transcript>` }],
     }),
   });
-  const ms = performance.now() - start;
   if (!res.ok) throw new Error(`API ${res.status}: ${(await res.text()).slice(0, 300)}`);
   const data = (await res.json()) as {
     stop_reason?: string;
@@ -91,7 +103,8 @@ async function clean(raw: string) {
   };
   if (data.stop_reason !== "end_turn") throw new Error(`stopped with ${data.stop_reason}`);
   const text = (data.content ?? []).filter((b) => b.type === "text").map((b) => b.text ?? "").join("").trim();
-  return { text, ms, tokens: (data.usage?.input_tokens ?? 0) + (data.usage?.output_tokens ?? 0) };
+  if (text.length < raw.length * MIN_LENGTH_RATIO && raw.length >= LONG_CASE_CHARS / 2) throw new Error(`a piece came back too short: ${JSON.stringify(text)}`);
+  return { text, tokens: (data.usage?.input_tokens ?? 0) + (data.usage?.output_tokens ?? 0) };
 }
 
 const median = (xs: number[]) => {
@@ -138,7 +151,7 @@ for (let run = 1; run <= runs; run++) {
   }
 }
 
-console.log(`\n${passed}/${total} passed over ${runs} run(s), thinking ${mode}`);
+console.log(`\n${passed}/${total} passed over ${runs} run(s), thinking ${mode}, long notes ${whole ? "whole" : "in pieces"}`);
 console.log(`median latency: ${Math.round(median(shortMs))} ms short, ${Math.round(median(longMs))} ms long`);
 console.log(`tokens: ${tokens} (input + output)`);
 if (failedCases.size) {

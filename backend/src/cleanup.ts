@@ -1,4 +1,5 @@
 import cleanupPrompt from "../../prompt/cleanup.md";
+import { CONTINUED_NOTE, joinPieces, splitForCleanup } from "./pieces";
 
 export const CLEANUP_MODEL = "claude-haiku-5-5";
 // The answer is the whole note written out again, so a longer note needs longer. Measured at about
@@ -30,7 +31,38 @@ export interface CleanupResult {
   outputTokens: number;
 }
 
+/**
+ * Cleans a transcript. A long one is cleaned in pieces at the same time, because the wait grows with the
+ * length of the answer. A piece that fails twice keeps its raw words; only when all fail is the text null.
+ */
 export async function cleanup(env: CleanupEnv, raw: string, dictionary: string): Promise<CleanupResult> {
+  // A function replacer, so "$&" and friends in a term are not treated as patterns.
+  const system = cleanupPrompt.replace("{{DICTIONARY}}", () => dictionary);
+  const pieces = splitForCleanup(raw);
+  if (pieces.length === 1) return cleanPiece(env, raw, system);
+
+  const results = await Promise.all(
+    pieces.map(async (piece, i) => {
+      const prompt = i === 0 ? system : system + CONTINUED_NOTE;
+      const first = await cleanPiece(env, piece, prompt);
+      if (first.text !== null) return first;
+      const second = await cleanPiece(env, piece, prompt);
+      return {
+        text: second.text,
+        inputTokens: first.inputTokens + second.inputTokens,
+        outputTokens: first.outputTokens + second.outputTokens,
+      };
+    }),
+  );
+  const cleaned = results.some((r) => r.text !== null);
+  return {
+    text: cleaned ? joinPieces(results.map((r, i) => r.text ?? pieces[i])) : null,
+    inputTokens: results.reduce((sum, r) => sum + r.inputTokens, 0),
+    outputTokens: results.reduce((sum, r) => sum + r.outputTokens, 0),
+  };
+}
+
+async function cleanPiece(env: CleanupEnv, raw: string, system: string): Promise<CleanupResult> {
   const result: CleanupResult = { text: null, inputTokens: 0, outputTokens: 0 };
   try {
     const res = await fetch("https://api.anthropic.com/v1/messages", {
@@ -45,8 +77,7 @@ export async function cleanup(env: CleanupEnv, raw: string, dictionary: string):
         max_tokens: MAX_TOKENS,
         // No thinking or effort setting, on purpose. Both were tried to make long notes quicker, and both made
         // the text worse in the prompt tests. Results are in docs/dictation-plan-i-phone.md.
-        // A function replacer, so "$&" and friends in a term are not treated as patterns.
-        system: cleanupPrompt.replace("{{DICTIONARY}}", () => dictionary),
+        system,
         messages: [{ role: "user", content: `<transcript>${raw}</transcript>` }],
       }),
       signal: AbortSignal.timeout(cleanupTimeoutMs(raw.length)),
