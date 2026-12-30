@@ -1,0 +1,24 @@
+<!DOCTYPE html><meta charset="utf-8"><title>Icon</title><style>body{margin:0}pre{display:none}</style>
+<!-- Draws the front layer of the app icon: the two drops, with the colours of Ember.kt. The picture is in <pre> as a data URL.
+     Chrome: "Google Chrome" --headless=new - -virtual-time-budget=3000 - -dump-dom file://$PWD/icon.html
+     Then scale it to 432 x 432 and save it as mipmap-xxxhdpi/ic_launcher_foreground.webp. -->
+<canvas id=c width=864 height=864></canvas><script>
+const F=`precision highp float;uniform vec2 S;
+float hash(vec2 p){p=mod(p,289.);p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
+float fbm(vec2 p){float v=0.,a=.5;for(int i=0;i<4;i++){v+=a*noise(p);p=vec2(1.6*p.x-1.2*p.y,1.2*p.x+1.6*p.y);a*=.5;}return v;}
+float smin(float a,float b,float k){float h=clamp(.5+.5*(b-a)/k,0.,1.);return mix(b,a,h)-k*h*(1.-h);}
+float shape(vec2 q){return smin(length(q-vec2(-.235,.225))-.335,length(q-vec2(.235,-.225))-.335,.20)+(noise(q*2.6+3.1)-.5)*.028;}
+void main(){
+  vec2 q=(gl_FragCoord.xy/864.-.5)*2.*1.5/1.12;
+  float d=shape(q);vec2 e=vec2(.004,0);
+  vec2 g=vec2(shape(q+e.xy)-shape(q-e.xy),shape(q+e.yx)-shape(q-e.yx));g/=max(length(g),1e-4);
+  float dep=clamp(-d/.335,0.,1.);vec2 lit=g*(1.-dep);vec2 p=q/.62;
+  vec2 w=vec2(fbm(p*1.15+.5),fbm(p*1.15+vec2(5.2,1.3)));float f=fbm(p*1.3+w*2.1+vec2(0.,-2.35));
+  float heat=clamp(f*1.75-.22+.12*dep,0.,1.);
+  vec3 hot=mix(vec3(.50,.05,.04),vec3(.95,.27,.09),smoothstep(0.,.55,heat));hot=mix(hot,vec3(1.,.75,.36),smoothstep(.55,1.,heat));
+  hot*=.80+.34*(1.-smoothstep(-.9,1.3,length(lit-vec2(-.35,.45))));hot+=.13*(1.-smoothstep(0.,.5,length(lit-vec2(-.34,.46))));
+  float in1=1.-smoothstep(-.005,.005,d);float gl=exp(-max(d,0.)/.16)*.42*(1.-smoothstep(1.05,1.3,length(q)));
+  vec3 pre=mix(vec3(1.,.36,.12)*gl,clamp(hot,0.,1.),in1);gl_FragColor=vec4(pre,mix(gl,1.,in1));}`;
+const g=c.getContext('webgl',{preserveDrawingBuffer:true});const P=g.createProgram();for(const[t,s]of[[g.VERTEX_SHADER,'attribute vec2 a;void main(){gl_Position=vec4(a,0,1);}'],[g.FRAGMENT_SHADER,F]]){const h=g.createShader(t);g.shaderSource(h,s);g.compileShader(h);if(!g.getShaderParameter(h,g.COMPILE_STATUS))document.body.dataset.e='ERR '+g.getShaderInfoLog(h),console.error(g.getShaderInfoLog(h));g.attachShader(P,h)}g.linkProgram(P);g.useProgram(P);g.bindBuffer(g.ARRAY_BUFFER,g.createBuffer());g.bufferData(g.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),g.STATIC_DRAW);g.enableVertexAttribArray(0);g.bindAttribLocation(P,0,'a');g.vertexAttribPointer(0,2,g.FLOAT,false,0,0);g.drawArrays(g.TRIANGLES,0,3);
+const o=document.createElement('pre');o.id='out';o.textContent=c.toDataURL('image/png');document.body.append(o);</script>

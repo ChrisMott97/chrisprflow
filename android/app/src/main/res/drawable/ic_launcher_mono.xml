@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The two drops in one colour, for the phone's themed icons. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M57.87,42.86A8.06,8.06 0 0 0 64.96,49.65A13.51,13.51 0 1 1 50.13,65.14A8.06,8.06 0 0 0 43.04,58.35A13.51,13.51 0 1 1 57.87,42.86Z" />
+</vector>

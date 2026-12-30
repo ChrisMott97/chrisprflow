@@ -17,6 +17,8 @@ Android dictation client. Plan: `docs/dictation-plan-d-android.md`. Real backend
   --es phase RECORDING --ef level 0.15 --ei at 541` (or `PROCESSING`, or `IDLE --es text hi`)
 - Some apps hide all floating windows, for example the Contacts editor. Test in Messages. `am force-stop` also turns the
   accessibility service off
+- The app is called Chrispr (`app_name`). Never change the id `app.dictation`: the phone would see another app.
+  `icon/icon.html` draws the icon
 - If the phone and an emulator are both attached, pass `-s <serial>`, or set `ANDROID_SERIAL` for Gradle's `installDebug`
 - `install -r` keeps the accessibility service enabled; it rebinds by itself after a few seconds
 - Install: `adb -s <serial> install -r app/build/outputs/apk/debug/app-debug.apk`

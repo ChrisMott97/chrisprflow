@@ -20,7 +20,7 @@ object Notices {
             id,
             Notification.Builder(ctx, CHANNEL)
                 .setSmallIcon(R.drawable.ic_mic)
-                .setContentTitle("Dictation")
+                .setContentTitle(ctx.getString(R.string.app_name))
                 .setContentText(text)
                 .setStyle(Notification.BigTextStyle().bigText(text))
                 .setAutoCancel(true)

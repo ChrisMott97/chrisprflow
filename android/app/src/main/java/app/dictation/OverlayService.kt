@@ -113,7 +113,7 @@ class OverlayService : Service() {
     private fun notification(): Notification {
         val b = Notification.Builder(this, if (snoozed) CH_SNOOZED else CH)
             .setSmallIcon(R.drawable.ic_mic)
-            .setContentTitle(if (snoozed) "Bubble snoozed until ${snoozeEnd()}" else "Dictation bubble is on")
+            .setContentTitle(if (snoozed) "Bubble snoozed until ${snoozeEnd()}" else "Bubble is on")
             .setOngoing(true)
             .setContentIntent(
                 PendingIntent.getActivity(

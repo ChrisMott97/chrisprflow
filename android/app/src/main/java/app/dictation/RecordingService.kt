@@ -196,8 +196,7 @@ class RecordingService : Service() {
     private fun ongoing(text: String): Notification {
         val b = Notification.Builder(this, CH_ONGOING)
             .setSmallIcon(R.drawable.ic_mic)
-            .setContentTitle("Dictation")
-            .setContentText(text)
+            .setContentTitle(text)
             .setOngoing(true)
             .setContentIntent(Notices.openApp(this))
         if (DictationState.phase == Phase.RECORDING || text.startsWith("Recording")) {

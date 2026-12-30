@@ -297,7 +297,11 @@ on Chris's phone.
   recording and sends it later, as agreed with Chris. Chris to decide on the wording.
 - **Not tested:** on Chris's phone, and a real voice as Opus through Groq.
 
-**I3b.** Built, merged and released as 0.1.3 on 2026-12-30. Not yet tried on Chris's phone.
+**Icon and name.** On 2026-12-30 Chris chose the name Chrispr and the two drops as the icon. Only the visible name changed: the
+app id `app.dictation`, the key name in `Settings.kt` and the repo stay, so it installs over the old app and keeps its settings.
+Not tested: how Samsung's launcher shows it.
+
+**I3b.** Built, merged and released as 0.1.3 on 2026-12-30. Chris likes how it feels on the phone. The lively bounce stays.
 
 - **Chris's choice:** Ember, and after stop two equal drops that circle each other (Split, Circle, 2, Equal). The lively
   bounce, which Chris used throughout, was not chosen explicitly. For the calm one, change `PULL` and `REBOUND` in
