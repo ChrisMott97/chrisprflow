@@ -281,7 +281,22 @@ on Chris's phone.
   deploys it again.
 - Installed on the phone through Obtainium, over the old app. Chris reports that all of it works.
 
-**I3a.** Design approved by Chris on 2026-12-30. Being built, branch `worktree-i3a-recording`.
+**I3a.** Built on 2026-12-30, branch `worktree-i3a-recording`. Not merged or released.
+
+- 49 unit tests. The streaming trimmer gave the same audio as the old one on 4,000 random recordings.
+- **Compressed audio is on, for recordings of 10 s and longer.** The same speech through real Groq as WAV and as Opus
+  gave the same words: a 2 s sample, a 26 s note (also as encoded by Chris's phone) and a two minute note. With added
+  noise, one word in 389 differed at the lower level and none at the higher. All but the first are computer speech.
+- On the emulator, against the mock backend:
+  - A 26 s note had 66 ms left to do after stop, and its upload was 144 KB instead of about 840 KB.
+  - Killed 12 s into a recording: all of it was on disk, and it came back as "Recovered" when the app opened.
+  - A rejected token and no signal: the recording was kept, and sent once the token or the signal was back.
+  - Silence leaves no files behind.
+- **Fixed on the way:** a recording started while saved ones were being sent was cut off when that finished.
+- `timings.log` now has `prepare_ms`, the work left after stop, instead of `trim_ms` and `encode_ms`.
+- **The contract is out of date in one line:** for a 401 it says "Show an error. Do not retry". The app now keeps the
+  recording and sends it later, as agreed with Chris. Chris to decide on the wording.
+- **Not tested:** on Chris's phone, and a real voice as Opus through Groq.
 
 **I3b.** Mock-up made, waiting for Chris's choice.
 
