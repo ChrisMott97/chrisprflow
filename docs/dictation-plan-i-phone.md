@@ -1,0 +1,120 @@
+---
+type: topic
+subject: Dictation tool build plan - workstream I, making the phone app faster, safer and nicer
+author: claude
+reviewed:
+sources:
+  - "conversation: 'refining the phone app', Dec 2026"
+last_updated: 2026-12-30
+---
+
+# Workstream I: phone refresh
+
+**What this is.** The agreed order for improving the phone app, and the full design for the first
+step. Steps 2 to 5 each get their own design before they are built.
+**Read first.** `dictation-plan-contract.md`.
+
+## Why
+
+Chris uses this tool mainly on the phone, for writing notes that are not addressed to an AI. On the
+Mac he now mostly uses the dictation built into Orca and Claude, so the Mac client is not part of
+this work. The phone app should feel nicer to use, never lose a recording, and be easy to update.
+
+## Order
+
+| Step | What | Folder |
+|---|---|---|
+| I1 | Speed fixes. Designed below | `backend/`, `prompt/`, `android/` |
+| I2 | Release pipeline: GitHub builds, Obtainium installs | `.github/`, `android/` |
+| I3 | Bubble: momentum, new look, snooze, recording saved to disk as it is made | `android/` |
+| I4 | Live words panel | `backend/`, `android/` |
+| I5 | App redesign: settings, snooze length, last 50 dictations, timings | `android/` |
+
+### Decided so far for I2 to I5
+
+- **I2.** Copy the two workflows in Chris's `do-it-now` repo: a signed APK as a GitHub release on
+  each app change, and test, migrate and deploy for the Worker on each backend change. This repo is
+  public, so use GitHub's own runners only, not the homelab runner. The signing key changes, so the
+  app is uninstalled once, and the token and permissions are set again.
+- **I3.** Drag the bubble to the bottom of the screen to snooze it. The Quick Settings tile keeps
+  working while it is snoozed. The bubble's notification gets a "Bring back" button.
+- **I4.** Words are never typed live into another app. They show in a panel of one or two lines,
+  almost the width of the screen, above the bubble. It is for viewing only, so it never takes focus
+  from the note. Only the final cleaned text is inserted. Try AssemblyAI in a throwaway version
+  first, with Groq as the fallback using the audio saved on disk in I3. It needs a new route in the
+  contract, which Chris adds.
+- **Later, not planned.** Correcting words while still speaking. Tokens for Chris's other apps.
+
+## What the phone data shows
+
+The last 50 phone dictations, 2026-11-16 to 2026-12-29, medians, server time only:
+
+| Recording | Dictations | Transcription | Cleanup |
+|---|---|---|---|
+| Under 30 s | 29 | 0.15 s | 0.85 s |
+| 30 to 60 s | 5 | 0.32 s | 1.15 s |
+| 1 to 2 min | 11 | 0.48 s | 1.77 s |
+| Over 2 min | 5 | 0.53 s | 4.15 s |
+
+- Cleanup is 83% of the server time. It takes about 0.56 s plus 3.2 ms per output token, and the
+  output is the whole note written out again.
+- Two long notes used far more output tokens than their text needs, which points to Haiku thinking.
+  They took 4.2 s and 5.0 s. Notes of the same length without it took about 2.3 s.
+- One 196 s note reached the fixed 8 s cleanup limit and came back uncleaned.
+- Upload time is not in these numbers. The phone does not record it.
+
+## I1: speed fixes
+
+**Goal.** No more slow or uncleaned long notes, and quicker uploads on a weak signal.
+**Not a goal.** A faster short note. Its wait is mostly one round trip to Haiku, and nothing here
+changes that.
+**Must not happen.** Worse text. If a change lowers quality, it is dropped.
+
+### Approaches considered
+
+| Approach | Trade-off | Decision |
+|---|---|---|
+| Fix the current pipeline | Small and low risk. Short notes stay at about a second | Picked |
+| Change the transcription provider | Transcription is only 17% of the server time | Rejected as a speed fix. Returns in I4 for live words |
+| Skip cleanup on short notes | Saves about 0.85 s, but loses filler removal and self-corrections | Rejected |
+
+### Backend and prompt
+
+1. **Turn thinking off.** Send `thinking: {"type": "disabled"}` in `backend/src/cleanup.ts` and in
+   `prompt/run.ts`, so the test measures what is deployed.
+2. **A time limit that grows with the note.** 8 s plus 3 ms per character of raw transcript, at most
+   30 s. The note that failed would have had about 18 s.
+3. **Reject a cut-off answer.** If `stop_reason` is not `end_turn`, return the raw transcript. Today
+   an answer cut off after the halfway point would be accepted with its ending missing. Not seen in
+   practice.
+
+### Phone
+
+4. **Compress before upload.** Ogg Opus at 32 kbps, about 0.24 MB a minute, against 1.92 MB for WAV.
+   The contract already accepts `audio/ogg`. FLAC is lossless but only about halves the size. If
+   encoding fails, send the WAV as today.
+5. **Retry both kinds of file.** Saved recordings may be `.wav` or `.ogg`, each sent with its own
+   content type.
+6. **Record timings.** One line per dictation: total time from stop to inserted text, trimming,
+   encoding, upload size, request time, and the server's `asr` and `cleanup` times. Numbers only,
+   never text. The file must be readable over adb, including from a release build. I5 shows it.
+
+### Checks
+
+- `npm test` and the Android unit tests pass, with new tests for items 2, 3 and 5.
+- **Chris runs** `cd prompt && node run.ts --runs 3` with the Anthropic key. It must still pass
+  84 of 84. If it does not, try thinking on with `effort: "low"`. If that fails too, leave thinking
+  as it is.
+- `docs/sample.wav` gives the same transcript as WAV and as Opus on a local `npx wrangler dev`.
+- **Chris dictates** one short note and one of over two minutes on the phone. Both come back
+  cleaned, and both appear in the timings file.
+
+### Left to the builder
+
+The Opus encoder set-up, the timings file's exact format and where it is stored.
+
+## Status
+
+**I1.** Design approved by Chris on 2026-12-30. Build plan: `dictation-plan-i1-build.md`. Not built.
+
+**I2 to I5.** Not designed.
