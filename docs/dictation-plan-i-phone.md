@@ -322,6 +322,9 @@ on Chris's phone.
 - Chris on the third round: Hatch is too much. Somewhere between Crust and Split.
 - Fourth round: Crust, Split, Rocks (three cracked stones that melt where they touch), Moons (a cracked stone with molten
   drops around it), Dots (three drops in a row that hop in turn, like typing dots) and Lamp (drops that rise and sink).
+- Chris on the fourth round: keep Crust exactly as it is, as one candidate. For the other, vary Split itself.
+- Fifth round: Crust, or Split with switches for movement (Circle, Chase, Weave, Pulse, Drift), 2 to 5 drops, and equal or
+  mixed sizes. The script works out where the drops are and the shader only draws them, so the app can do the same.
 - For the design: flicking down is now easy, so snoozing while recording must finish and keep the note, not drop it.
 
 **I4 and I5.** Not designed.
