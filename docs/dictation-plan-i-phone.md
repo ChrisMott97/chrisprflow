@@ -33,10 +33,7 @@ this work. The phone app should feel nicer to use, never lose a recording, and b
 
 ### Decided so far for I2 to I5
 
-- **I2.** Copy the two workflows in Chris's `do-it-now` repo: a signed APK as a GitHub release on
-  each app change, and test, migrate and deploy for the Worker on each backend change. This repo is
-  public, so use GitHub's own runners only, not the homelab runner. The signing key changes, so the
-  app is uninstalled once, and the token and permissions are set again.
+- **I2.** Designed below.
 - **I3.** Drag the bubble to the bottom of the screen to snooze it. The Quick Settings tile keeps
   working while it is snoozed. The bubble's notification gets a "Bring back" button.
   Show how long the recording has been running, by the bubble and in the recording notification, and make it
@@ -139,6 +136,30 @@ same splitting, so nothing here is wasted. A lower effort or no thinking: tried 
 **Bar for going live.** With the pieces, the prompt tests are no worse than today's 98 of 99, nothing is dropped, and
 the two very long notes are quicker. `prompt/run.ts` uses the same splitting code as the Worker.
 
+## I2: release pipeline
+
+**Goal.** A push to `main` puts a new app on Chris's phone through Obtainium, and a new backend live, with no cable and
+no commands. Copied from Chris's `do-it-now` repo, with the changes below.
+**Must not happen.** A release that the phone cannot install over the app it has, or a deploy with failing tests.
+
+1. **App** (`.github/workflows/android.yml`), on changes in `android/`: unit tests and a signed release build side by
+   side, then a GitHub release with the APK. The tag is the same text as the app's version, `0.1.<run>`, so Obtainium
+   can compare them. The version code is 100 plus the run number, above the 5 that is on the phone.
+2. **Backend** (`.github/workflows/backend.yml`), on changes in `backend/` or to `prompt/cleanup.md`: tests, types,
+   migrations, deploy, health check. The prompt tests stay manual, because each run costs money.
+3. **Signing: the key that signed the app on the phone is kept.** It is the Android debug key of Chris's Mac. The build
+   fails if the APK has any other signature. Chris keeps a backup of the key file.
+4. **Release builds hold only the arm64 libraries**, about 25 MB instead of 79 MB.
+5. **GitHub's own runners only.** This repo is public, and a homelab runner would let strangers try to run code on it.
+
+**Approaches considered for signing.** A new release key, as in `do-it-now` and in the first version of this plan: the
+app has to be uninstalled once, and test builds need their own app id. Keeping the key avoids both, and Android can
+move the app to another key later without a reinstall (`apksigner rotate`).
+
+**Later.** Google plans to require registered developers for installs outside the Play Store worldwide in 2027. Updates
+through Obtainium then need a free limited distribution account, or the "advanced flow" setting on the phone. Installs
+over adb are not affected. It is not known whether a debug key can be registered; if not, move to a new key first.
+
 ## Status
 
 **I1.** Built on 2026-12-30 and merged. Build plan: `dictation-plan-i1-build.md`. The backend is
@@ -224,4 +245,6 @@ on Chris's phone.
 - **Not checked yet:** a real long note. Chris chose to merge without it. After the next one of over two minutes, look
   at `cleanup_ms` and `cleaned` in D1.
 
-**I2 to I5.** Not designed.
+**I2.** Design approved by Chris on 2026-12-30. Being built, branch `worktree-i2-release`.
+
+**I3 to I5.** Not designed.
