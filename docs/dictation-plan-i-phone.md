@@ -157,7 +157,23 @@ on Chris's phone.
 2. Done: deployed on 2026-12-30 from this branch, version `ebc637ed`. To undo it, in `backend/`:
    `npx wrangler rollback 55676ace-ac59-47b5-89cf-dfe582ae9e05`. Until the branch is merged, do not deploy from `main`.
 3. Done: installed on the phone. The token, permissions and accessibility service were kept.
-4. Dictate one short note and one of over two minutes, then read the timings:
+4. Done for a long note, 2026-12-30: 238.5 s of audio, 3,665 characters, cleaned and pasted into Keep. No short note
+   was recorded in the timings yet. To read them:
    `adb shell cat /sdcard/Android/data/app.dictation/files/timings.log`.
+
+**Where the time went in that note, from stop to text (Wi-Fi):**
+
+| Part | Time | Share |
+|---|---|---|
+| Finding and trimming silence, on the phone | 3.7 s | 34% |
+| Upload and answer | 0.6 s | 5% |
+| Transcription | 0.8 s | 7% |
+| Cleanup | 5.4 s | 50% |
+| Stopping the recorder and pasting | 0.3 s | 3% |
+| **Total** | **10.8 s** | |
+
+- **Trimming was not known to be slow.** I3 should find speech while recording, so none of it is left at the end.
+- **Cleanup in pieces** is the other half. See the idea above.
+- **Compression would have made this note slower:** seconds of encoding to save part of 0.6 s. It is for weak signal.
 
 **I2 to I5.** Not designed.
