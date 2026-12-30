@@ -8,7 +8,10 @@ Android dictation client. Plan: `docs/dictation-plan-d-android.md`. Real backend
   `adb shell am broadcast -n app.dictation/.DebugInsertReceiver --es text "hello"` and read `adb logcat -d -s Dictation:I`
 - Timings, one line per dictation: `adb shell cat /sdcard/Android/data/app.dictation/files/timings.log`
 - `LiveRecording` saves, trims and compresses while recording. `Recovery` sends what was left in `files/recording/` (the app
-  died) and `files/pending/` (sending failed), when the app starts and after each dictation
+  died) and `files/pending/` (sending failed), when the app starts, after each dictation, and when signal is back (`RetryJob`).
+  The texts go to `files/recovered/`. Never delete a recording before its text is stored
+- Speech into the emulator: start it with `-grpc 8554` and stream PCM to `injectAudio` (`emulator/lib/emulator_controller.proto`).
+  Lose the signal mid-upload: `adb emu network speed gsm`, then as root `iptables -I OUTPUT -p tcp --dport 443 -j DROP`
 - Time the work left after stop on a device (debug builds): push a 16 kHz mono `sample.wav` to that same folder, then
   `adb shell am broadcast -n app.dictation/.DebugEncodeReceiver`. It logs `left_ms` (tag `Dictation`) and writes `sample.ogg`
 - The bubble: `BubbleMotion` (movement) and `BubbleLook` (animation state) are plain Kotlin with unit tests, `Ember` is the

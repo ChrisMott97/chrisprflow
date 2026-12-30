@@ -107,6 +107,7 @@ class SendingTest {
     fun itReportsThatItIsWaitingForSignal() {
         assertTrue(Sending.saved(listOf(saved("1.ogg")), send = { noNetwork }, onText = { _, _ -> }))
         assertFalse(Sending.saved(listOf(saved("2.ogg")), send = { serverError }, onText = { _, _ -> }))
+        assertFalse(Sending.saved(listOf(saved("4.ogg")), send = { DictationApi.failure(401, "no") }, onText = { _, _ -> }))
         assertFalse(Sending.saved(listOf(saved("3.ogg")), send = { ok }, onText = { _, _ -> }))
     }
 

@@ -28,7 +28,8 @@ this work. The phone app should feel nicer to use, never lose a recording, and b
 | I1b | Clean long notes in pieces. Designed below | `backend/`, `prompt/` |
 | I2 | Release pipeline: GitHub builds, Obtainium installs | `.github/`, `android/` |
 | I3a, I3b | Bubble: momentum, new look, snooze, recording saved to disk as it is made | `android/` |
-| I4 | Live words panel | `backend/`, `android/` |
+| I3d | A recording is never lost to bad signal. Designed below | `android/` |
+| I4 | Live words panel. **Shelved** | `backend/`, `android/` |
 | I5 | App redesign: settings, snooze length, last 50 dictations, timings | `android/` |
 
 ### Decided so far for I2 to I5
@@ -41,11 +42,8 @@ this work. The phone app should feel nicer to use, never lose a recording, and b
     The Quick Settings tile keeps working while it is snoozed.
   - A timer by the bubble and in the recording notification. It changes colour in the last minute before the 10 minute
     limit.
-- **I4.** Words are never typed live into another app. They show in a panel of one or two lines,
-  almost the width of the screen, above the bubble. It is for viewing only, so it never takes focus
-  from the note. Only the final cleaned text is inserted. Try AssemblyAI in a throwaway version
-  first, with Groq as the fallback using the audio saved on disk in I3. It needs a new route in the
-  contract, which Chris adds.
+- **I3d.** Recordings and bad signal. Designed below.
+- **I4.** Live words panel. Designed below, then shelved by Chris on 2026-12-30: the aim was to not lose notes, and I3d does that.
 - **Later, not planned.** Correcting words while still speaking. Tokens for Chris's other apps.
 
 ## What the phone data shows
@@ -181,6 +179,189 @@ over adb are not affected. It is not known whether a debug key can be registered
 5. Saved recordings are also tried when the app opens, not only after the next dictation.
 
 **Check before compressed audio is switched on:** the same recordings through real Groq as WAV and as Opus.
+
+## I3d: a recording is never lost to bad signal
+
+**Goal.** Chris can talk on a bad signal without wondering whether it is for nothing. The note stays on the phone until its text
+has arrived, and Chris is told so.
+
+| Approach | Trade-off | Decision |
+|---|---|---|
+| Keep every recording until its text is stored, and send it when signal is back | Small, only the app. The text comes later when there is no signal | Picked |
+| Live words, as a sign that it works (I4) | Needs signal itself, so it is blank just when it matters | Shelved |
+
+1. **No error deletes a recording.** Before, any answer from 400 to 499 except 401, 403 and 429 did, also "the upload took too long".
+2. **The text is stored before its recording is deleted.** The app lists the last 20 of these under "Sent later", each with Copy.
+3. **Sending starts by itself** when Android reports a working connection (`RetryJob`), also after a restart. If the signal is
+   still too weak it tries again after 1 minute, then 2 more, and so on. Other errors wait for the next dictation, as before.
+4. **What Chris sees:** "No signal. Saved, will send later." If sending takes over 12 s: "This is taking a while. Your note is
+   saved on this phone." It only says "saved" when all of it is.
+5. **An upload that stands still for 20 s is given up.** Android sets no limit for that itself.
+
+## I4: live words panel
+
+**Shelved on 2026-12-30, never built.** Kept in case Chris wants to see the words after all.
+
+**Goal.** Chris can see while talking that it is working. After talking for a long time on a bad signal, it sometimes
+turned out that nothing was caught. The words appear in a small panel by the bubble.
+**Not a goal.** A shorter wait after stop, or correcting words while speaking.
+**Must not happen.** Live words cost, delay or change a dictation. They get a copy of the audio and nothing waits for them.
+
+AssemblyAI's docs and prices below were read on 2026-12-30.
+
+### Approaches considered
+
+| Approach | Trade-off | Decision |
+|---|---|---|
+| Phone connects to AssemblyAI with a short-lived token from the Worker | One new route. The key stays in the Worker, and the audio takes the shortest way | Picked |
+| Everything through the Worker | The key and the provider stay hidden, but each piece of sound passes through the Worker, which is one more thing to fail | Rejected |
+| AssemblyAI's Dictation API, which has a live preview | Made for this, but over twice the price, sends about 8 times the data, and its cleanup would replace our tested prompt | Rejected |
+| Speech recognition built into Android | Free, private and works offline. Accuracy unknown | Only if AssemblyAI fails |
+
+### How it works
+
+1. When a recording starts, the phone asks the Worker for a token (`POST /v1/live-token`). Recording does not wait for it.
+2. The Worker gets the token from AssemblyAI's EU servers. It opens live transcription only, must be used within 60 s, and
+   ends the connection after 11 minutes, so a forgotten connection costs at most $0.06.
+3. The phone opens a WebSocket and sends the sound as it is recorded, untrimmed, as Opus from an encoder of its own.
+   Android has no WebSocket client, so the app gets its first networking library, OkHttp.
+4. The microphone thread hands over each piece of audio to `LiveRecording` first, as now, and then to a queue for live
+   words. A full queue drops its oldest sound. It never makes the microphone wait.
+5. After stop, the connection is closed. The note goes to Groq and Haiku exactly as now.
+6. The Worker decides the model and settings, so changing them needs no new app.
+
+**Model:** AssemblyAI-STT-3.7-Realtime. Words it has already shown change less than with the Realtime-Agent model, which is
+the second choice.
+
+### What to expect
+
+| | |
+|---|---|
+| Cost | $0.30 an hour, for as long as the connection is open, on top of today's cost. December's 32 minutes on the phone: about $0.16. Today's cost for the same notes was about $0.01, all of it Haiku. New accounts get $50 of credit |
+| Delay | First words about 0.8 s after speech starts, plus the time to connect. Then **a few words about once a second, not word by word** |
+| Accuracy | 4.9% of words wrong in AssemblyAI's own tests of live English |
+| British English | Listed as supported for the same model on finished recordings. Nothing is said about live, and no figures are given. There is no British spelling setting for live, so the panel may show "color". The inserted text is not affected |
+| Mobile data | 0.25 to 0.5 MB a minute on top of the normal upload (estimate). Under 20 MB for all of December |
+| Battery | Not known. The throwaway version measures it |
+
+### Privacy
+
+- **By default AssemblyAI may train on the audio**, after removing personal details. Turning that off needs an account with
+  a card on it, because free accounts cannot. It only counts for what is sent afterwards, so it comes before the first real note.
+- With training off, AssemblyAI keeps no audio and no text from live transcription, only billing data such as the length.
+- The EU servers are a second safeguard: AssemblyAI says it does not train on what they process. Billing data is kept in the US.
+- One more company hears the notes, besides Groq and Anthropic. A "Live words" switch in the app's settings turns it off.
+
+### Could it also shorten the wait?
+
+**Not in this step.** Estimates for the 98 s note that took 3.3 s, using the times measured in I3a and AssemblyAI's own figure
+of 0.6 s for the last words:
+
+| | 98 s note | Note under 30 s |
+|---|---|---|
+| Today | 3.3 s | about 1.4 s |
+| Live text instead of Groq's | about 2.8 s | about 1.7 s |
+| And finished parts cleaned while still talking | about 1.8 s | about 1.7 s |
+
+- Only long notes gain, and more than half of the phone notes are under 30 s.
+- The inserted text would then come from AssemblyAI instead of Whisper. A correction that reaches back into a part that has
+  already been cleaned would be missed. Both need the prompt tests again.
+- The throwaway version measures how AssemblyAI's text compares with Whisper's. After that, Chris can decide on it as a step of its own.
+
+### The panel
+
+Mock-up to try: https://claude.ai/artifact/PZyBfXbgi78WwGpRzzBoqj
+
+| Look | Trade-off |
+|---|---|
+| **Slab (chosen by Chris)** | Dark, two lines, 12 dp from each side of the screen. Easiest to read, covers the most |
+| Captions | Only as wide as the words, like subtitles. Covers less, but its shape keeps changing |
+| One line | Words slide to the left, with the timer inside. Covers the least, and only about six words can be read back |
+
+All three let 20% show through and let touches pass to the app below. Android blocks those touches above 80% opacity, also when
+two of our windows overlap, so the panel never overlaps the timer.
+
+| Situation | What the panel does |
+|---|---|
+| Talking | Appears with the first words, one line and then two. Older lines move up. Words that can still change are dimmer |
+| Timer | Stays beside the bubble and turns red in the last minute, as now |
+| Bubble dragged or thrown | Fades out, and comes back where the bubble lands |
+| No room above the bubble | Goes below it |
+| After stop | The last words stay, dimmed, until the text is in |
+| Snoozed while recording | Disappears with the bubble. The note is still sent, as now |
+| Dictating from the Quick Settings tile while snoozed, or with the bubble off | No panel and no connection |
+| No signal at the start | "No signal. Still recording." for 3 s, then it fades |
+| Signal lost while talking | "Live words stopped. Still recording." It tries again after 1, 3 and 10 s, and marks the gap with "…" |
+
+### Step 1: a throwaway version
+
+It stays on a branch and is never merged. The live app, backend and contract are not touched.
+
+- **On the Mac:** a script plays Chris's test recordings to AssemblyAI at normal speed, with both models, and to Groq.
+- **On the phone:** a test build with a plain panel, installed by cable over the release. It keeps the settings. Its tokens come
+  from a small separate Worker, `dictation-live-test`, which checks the app's token with the real Worker.
+- Chris uses it for about ten real notes. Then the results go into this file.
+
+It has to prove:
+
+| Question | Pass mark |
+|---|---|
+| Is every note safe? | With aeroplane mode, a rejected token, the test Worker off, and the connection cut mid-note, every note arrives through Groq and the saved audio is complete. **One lost note stops the work** |
+| Is it quick? | First words within 2 s of starting to talk, on Wi-Fi and on mobile data. Then new words at least every 2 s |
+| Does it understand Chris? | At most 1 word in 10 wrong on Chris's recordings. Also counted for Whisper, for the decision about the wait |
+| Is the wait the same? | Stop to text at most 0.1 s longer than without it |
+| Can the phone take it? | At most 1% more battery for a 10 minute recording, at most 0.5 MB a minute, and the bubble still moves smoothly |
+| Does Chris want it? | After ten notes it helps more than it distracts |
+
+If speed or accuracy fails, try the Realtime-Agent model ($0.45 an hour), then Android's own recognition. If Chris does not want
+it, I4 ends there.
+
+### Step 2: the real one
+
+- **Backend:** the new route. Without the key it answers `503`, so it can go live before the app uses it.
+- **App:** the connection and its text as plain Kotlin with unit tests, the panel as its own window, and the settings switch.
+- **Order:** Chris changes the contract and stores the key, then the backend, then the app. Chris is asked before each push.
+
+### Contract change, for Chris to add before step 2
+
+After the `POST /v1/dictate` section:
+
+~~~markdown
+## POST /v1/live-token
+
+Lets a client show words while the user is still speaking. For showing only: the text to insert always comes
+from `POST /v1/dictate`.
+
+**Request.** No body.
+
+**Response `200`**
+
+```json
+{ "url": "wss://streaming.eu.assemblyai.com/v3/ws?...", "token": "...", "expires_in_seconds": 60 }
+```
+
+| Field | Meaning |
+|---|---|
+| `url` | The WebSocket to open. It already holds every setting, such as the model and the audio format |
+| `token` | Sent as the `Authorization` header of that WebSocket, without `Bearer`. It opens live transcription only |
+| `expires_in_seconds` | How long the client has to open the WebSocket |
+
+- Audio: 16 kHz mono Opus, one packet per binary message, sent as it is recorded.
+- The messages on the WebSocket are those of AssemblyAI's streaming API, version 3.
+
+**Errors.** `401 unauthorized`, and `503 live_unavailable` when there is no token to give. Whatever goes wrong
+with live words, the client keeps recording and sends the audio to `POST /v1/dictate` as usual.
+~~~
+
+In the table under "Mock behaviour":
+
+~~~markdown
+| `POST /v1/live-token` | `503 live_unavailable` |
+~~~
+
+### Left to the builder
+
+Animation details, the queue's length, how a lost connection is noticed, and the exact test script.
 
 ## Status
 
@@ -355,4 +536,43 @@ How the look was chosen:
   mixed sizes. The script works out where the drops are and the shader only draws them, so the app can do the same.
 - For the design: flicking down is now easy, so snoozing while recording must finish and keep the note, not drop it.
 
-**I4 and I5.** Not designed.
+**I3d.** Built on 2026-12-30 on the branch `worktree-i3d-saved-notes`. Not merged, not on Chris's phone.
+
+- 92 unit tests, 19 of them new. Ten deliberate faults were each caught, one only after a test was added for it.
+- On the emulator, against the mock backend. Every note arrived, and the app did not crash:
+
+  | Case | Result |
+  |---|---|
+  | No signal | Saved. Text 11 s after the signal was back, app not opened |
+  | Signal lost 3 s into the upload | Given up after 51 to 66 s, then sent when the connection worked |
+  | Phone restarted with a note waiting | Sent 10 s after the signal was back, app not opened |
+  | Phone restarted while sending | Found again by itself, sent once there was a connection |
+  | App killed while recording | Text 3 s later, app not opened |
+
+- **Still possible:** when neither the phone nor the server hears any words in a recording, it is deleted, as before.
+- While a note is stuck in sending, for about a minute at most, no new one can be started.
+- **Not tested:** Chris's phone, a real weak signal, and Samsung's battery saving, which could delay the sending.
+
+**Cloudflare's Whisper as a backup.** Tried on 2026-12-30 with computer speech, from a local script. Nothing was deployed.
+
+- It is the same model as Groq's, whisper-large-v3-turbo. It takes our Ogg files and got the same words as were spoken.
+- No new company or key, no training on the audio and nothing kept. About 214 minutes a day are free, then $0.0005 a minute.
+- **Much slower:** 2 s for a 17 s note and 26 to 36 s for 133 s of speech. Groq takes about 0.5 s for one to two minutes.
+- It heard "Thank you." in near silence with a no-speech score of 0, so our silence filter would miss that. Its own filter
+  (`vad_filter`) caught it.
+- It does not help with bad signal, because it is reached over the same connection. **Only worth adding if Groq itself fails often.**
+
+**Contract, for Chris to change.** The app now keeps the audio for these three as well:
+
+~~~markdown
+| 401 | `unauthorized` | Show an error. Keep the audio and retry later |
+| 413 | `too_large` | Show an error. Keep the audio and retry later |
+| 415 | `bad_audio_type` | Show an error. Keep the audio and retry later |
+~~~
+
+**I4.** Shelved on 2026-12-30. Chris had chosen Slab. If it comes back, Chris first needs an AssemblyAI account with a card, the
+opt-out from training (Settings, Data Controls), an API key, and five test recordings that stay out of git.
+
+- Found on the way: the live dictionary is empty (0 terms), so no names are passed to Whisper or to the cleanup.
+
+**I5.** Not designed.
