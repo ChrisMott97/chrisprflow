@@ -89,9 +89,9 @@ class RecordingService : Service() {
         }
         val trimmed = if (flags != null) SilenceTrimmer.trim(pcm, flags) else pcm
         val encodeStart = SystemClock.elapsedRealtime()
-        val upload = Upload.build(trimmed) { OpusEncoder.encode(this, it) }
+        val built = Upload.build(trimmed) { OpusEncoder.encode(this, it) }
         val requestStart = SystemClock.elapsedRealtime()
-        val outcome = DictationApi.dictate(this, upload)
+        val (upload, outcome) = Sending.fresh(built, trimmed) { DictationApi.dictate(this, it) }
         val requestEnd = SystemClock.elapsedRealtime()
 
         fun record(result: String, asrMs: Int = 0, cleanupMs: Int = 0) {
@@ -147,23 +147,11 @@ class RecordingService : Service() {
         }
     }
 
-    /** Sends saved recordings, oldest first. Stops at the first one that still cannot be sent. */
+    /** Sends saved recordings, oldest first. */
     private fun retryPending() {
         val files = pendingDir().listFiles()?.sortedBy { it.name } ?: return
-        for (f in files) {
-            val upload = Upload.fromFile(f) ?: continue
-            when (val outcome = DictationApi.dictate(this, upload)) {
-                is DictateResult.Ok -> {
-                    f.delete()
-                    if (!outcome.empty) {
-                        // Not the clipboard: that holds the newer dictation.
-                        postResult("Recovered: ${outcome.text}", id = nextId())
-                    }
-                }
-                is DictateResult.Fatal -> f.delete()
-                is DictateResult.Retryable -> return
-            }
-        }
+        // Not the clipboard: that holds the newer dictation.
+        Sending.saved(files, { DictationApi.dictate(this, it) }) { postResult("Recovered: $it", id = nextId()) }
     }
 
     private fun saveForRetry(upload: Upload) {

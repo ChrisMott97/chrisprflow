@@ -13,14 +13,16 @@ class Upload(val bytes: ByteArray, val contentType: String, val extension: Strin
 
         /** Compresses [pcm] with [encode]. A short recording, or one that fails to encode, goes out as a plain WAV. */
         fun build(pcm: ByteArray, encode: (ByteArray) -> ByteArray): Upload {
-            if (Wav.durationSeconds(pcm) < MIN_COMPRESS_SECONDS) return of(Wav.wrap(pcm), "wav")
+            if (Wav.durationSeconds(pcm) < MIN_COMPRESS_SECONDS) return wav(pcm)
             val ogg = try {
                 encode(pcm)
             } catch (e: Throwable) {
                 ByteArray(0)
             }
-            return if (ogg.isNotEmpty()) of(ogg, "ogg") else of(Wav.wrap(pcm), "wav")
+            return if (ogg.isNotEmpty()) of(ogg, "ogg") else wav(pcm)
         }
+
+        fun wav(pcm: ByteArray) = of(Wav.wrap(pcm), "wav")
 
         /** A saved recording, or null when the file is not one. */
         fun fromFile(f: File): Upload? = if (f.extension in TYPES) of(f.readBytes(), f.extension) else null
