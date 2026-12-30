@@ -1,6 +1,8 @@
 package app.dictation
 
+import android.content.ComponentCallbacks
 import android.content.Context
+import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.Rect
@@ -64,6 +66,13 @@ class Bubble(
     private var last = 0L
     private val frames = Choreographer.FrameCallback(::onFrame)
 
+    // Of the window context: a service hears about a turned screen before the new size is known.
+    private val screen = object : ComponentCallbacks {
+        override fun onConfigurationChanged(config: Configuration) = onScreenChanged()
+        @Deprecated("Deprecated in Java")
+        override fun onLowMemory() = Unit
+    }
+
     init {
         measure()
         motion = BubbleMotion(area.width() / dp, area.height() / dp)
@@ -88,9 +97,11 @@ class Bubble(
         place()
         wm.addView(timer, timerParams)
         wm.addView(view, params)
+        ctx.registerComponentCallbacks(screen)
     }
 
     fun remove() {
+        ctx.unregisterComponentCallbacks(screen)
         Choreographer.getInstance().removeFrameCallback(frames)
         for (v in listOf(view, timer, target)) runCatching { wm.removeViewImmediate(v) }
     }
@@ -108,7 +119,7 @@ class Bubble(
     }
 
     /** The screen was turned, or its size changed. */
-    fun onScreenChanged() {
+    private fun onScreenChanged() {
         measure()
         runCatching { wm.removeViewImmediate(target) }
         target = addTarget()

@@ -35,7 +35,7 @@ this work. The phone app should feel nicer to use, never lose a recording, and b
 
 - **I2.** Designed below.
 - **I3a.** Safer and faster recording. Designed below.
-- **I3b.** The bubble. Chris picks the look from a mock-up page (see Status; calm or lively movement). Agreed so far:
+- **I3b.** The bubble. Agreed:
   - Momentum: thrown, it glides and settles against the nearest side.
   - Drag it to a target at the bottom to snooze it for an hour. The bubble's notification gets a "Bring back" button.
     The Quick Settings tile keeps working while it is snoozed.
@@ -297,7 +297,26 @@ on Chris's phone.
   recording and sends it later, as agreed with Chris. Chris to decide on the wording.
 - **Not tested:** on Chris's phone, and a real voice as Opus through Groq.
 
-**I3b.** Mock-up made, waiting for Chris's choice.
+**I3b.** Built on 2026-12-30, branch `worktree-i3b-bubble`. Not merged or released.
+
+- **Chris's choice:** Ember, and after stop two equal drops that circle each other (Split, Circle, 2, Equal). The lively
+  bounce, which Chris used throughout, was not chosen explicitly. For the calm one, change `PULL` and `REBOUND` in
+  `BubbleMotion`.
+- **Snooze:** drop it on the target or flick it down. It stays away for an hour, also if the app is killed. Its notification
+  says until when and has "Bring back". It comes back where it was. Off and on again in the settings also brings it back.
+  While recording, snoozing stops the recording and the note is still sent. The Quick Settings tile keeps working.
+- **Timer:** beside the bubble while recording, red for the last minute, and in the recording notification.
+- **A tick** shows when the text has arrived, and only then.
+- The window is 72 dp at rest and 120 dp while it moves, records or works, because a window takes the touches of what is
+  under it. Nothing is drawn at rest.
+- 23 new unit tests, 73 in all. 13 deliberate faults were each caught.
+- On the emulator: throws, drops, "Bring back", the end of a snooze, turning the screen, and a dictation into Messages.
+- **Found and fixed on the way:** very fast flicks were judged from where the bubble was last drawn, Android slid the window
+  about when its size changed, and after turning the screen the old size was used.
+- **Not tested:** on Chris's phone, above all how it feels and how smoothly it runs. The emulator draws too slowly to tell.
+
+How the look was chosen:
+
 
 - First round, 2026-12-30: Signal is out, too plain. Ember while talking is right: the shape itself changes, not only the
   colours. Tide is right when idle. Both were too chaotic when tapped, and Tide's waves were too fast.

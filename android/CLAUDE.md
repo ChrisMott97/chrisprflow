@@ -11,6 +11,12 @@ Android dictation client. Plan: `docs/dictation-plan-d-android.md`. Real backend
   died) and `files/pending/` (sending failed), when the app starts and after each dictation
 - Time the work left after stop on a device (debug builds): push a 16 kHz mono `sample.wav` to that same folder, then
   `adb shell am broadcast -n app.dictation/.DebugEncodeReceiver`. It logs `left_ms` (tag `Dictation`) and writes `sample.ogg`
+- The bubble: `BubbleMotion` (movement) and `BubbleLook` (animation state) are plain Kotlin with unit tests, `Ember` is the
+  shader, `Bubble` has the windows, gestures and frames, and `OverlayService` decides when it shows. It draws nothing at rest
+- Look at any state of the bubble without recording (debug builds): `adb shell am broadcast -n app.dictation/.DebugBubbleReceiver
+  --es phase RECORDING --ef level 0.15 --ei at 541` (or `PROCESSING`, or `IDLE --es text hi`)
+- Some apps hide all floating windows, for example the Contacts editor. Test in Messages. `am force-stop` also turns the
+  accessibility service off
 - If the phone and an emulator are both attached, pass `-s <serial>`, or set `ANDROID_SERIAL` for Gradle's `installDebug`
 - `install -r` keeps the accessibility service enabled; it rebinds by itself after a few seconds
 - Install: `adb -s <serial> install -r app/build/outputs/apk/debug/app-debug.apk`

@@ -10,7 +10,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
-import android.content.res.Configuration
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
@@ -90,11 +89,6 @@ class OverlayService : Service() {
         // Shown only while an editable field has focus, and until a dictation in progress is finished.
         // With the accessibility service off, focus is unknown and the bubble stays up.
         bubble.show(!snoozed && (phase != Phase.IDLE || InsertionService.editableFocused != false))
-    }
-
-    override fun onConfigurationChanged(config: Configuration) {
-        super.onConfigurationChanged(config)
-        bubble?.onScreenChanged()
     }
 
     override fun onDestroy() {
