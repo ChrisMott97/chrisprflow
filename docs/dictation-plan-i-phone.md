@@ -25,6 +25,7 @@ this work. The phone app should feel nicer to use, never lose a recording, and b
 | Step | What | Folder |
 |---|---|---|
 | I1 | Speed fixes. Designed below | `backend/`, `prompt/`, `android/` |
+| I1b | Clean long notes in pieces. Designed below | `backend/`, `prompt/` |
 | I2 | Release pipeline: GitHub builds, Obtainium installs | `.github/`, `android/` |
 | I3 | Bubble: momentum, new look, snooze, recording saved to disk as it is made | `android/` |
 | I4 | Live words panel | `backend/`, `android/` |
@@ -117,9 +118,30 @@ changes that.
 
 The Opus encoder set-up, the timings file's exact format and where it is stored.
 
+## I1b: clean long notes in pieces
+
+**Goal.** Cut the cleanup wait on long notes, which was half of the 10.8 s measured in I1.
+**Must not happen.** Worse text, or any part of a note dropped. Notes of up to 1,800 characters are not changed at all.
+
+1. **Split** a transcript over 1,800 characters at sentence ends, into even pieces of about 1,400 characters. At most
+   six, because a Worker can wait on six requests at once.
+2. **Never split** right before a correction ("scratch that", "no sorry"), a later item of a spoken list, or on either
+   side of a spoken "new line" or "new paragraph".
+3. **Clean all pieces at the same time** with the same prompt. Pieces after the first are told that they carry on from
+   earlier text, so that a "So" at the start is not removed as an opener.
+4. **A piece that fails is tried once more.** After that, that piece alone keeps its raw words. `cleaned` is `false`
+   only when every piece failed, because the contract says `text` equals `raw` in that case.
+5. **Join** with a space, or a new line next to a list item.
+
+**Approaches considered.** Waiting for I4, where the live panel cleans sentences as they are finished: it needs the
+same splitting, so nothing here is wasted. A lower effort or no thinking: tried in I1, worse text.
+
+**Bar for going live.** With the pieces, the prompt tests are no worse than today's 98 of 99, nothing is dropped, and
+the two very long notes are quicker. `prompt/run.ts` uses the same splitting code as the Worker.
+
 ## Status
 
-**I1.** Built on 2026-12-30, branch `worktree-i1-speed`. Build plan: `dictation-plan-i1-build.md`. The backend is
+**I1.** Built on 2026-12-30 and merged. Build plan: `dictation-plan-i1-build.md`. The backend is
 live. The app is
 on Chris's phone.
 
@@ -175,5 +197,7 @@ on Chris's phone.
 - **Trimming was not known to be slow.** I3 should find speech while recording, so none of it is left at the end.
 - **Cleanup in pieces** is the other half. See the idea above.
 - **Compression would have made this note slower:** seconds of encoding to save part of 0.6 s. It is for weak signal.
+
+**I1b.** Design approved by Chris on 2026-12-30. Being built, branch `worktree-i1b-pieces`.
 
 **I2 to I5.** Not designed.
