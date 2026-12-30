@@ -83,8 +83,8 @@ class RecordingService : Service() {
             return
         }
         val trimmed = if (flags != null) SilenceTrimmer.trim(pcm, flags) else pcm
-        val wav = Wav.wrap(trimmed)
-        when (val outcome = DictationApi.dictate(this, wav)) {
+        val upload = Upload.build(trimmed) { OpusEncoder.encode(this, it) }
+        when (val outcome = DictationApi.dictate(this, upload)) {
             is DictateResult.Ok -> {
                 if (outcome.empty) {
                     DictationState.update(Phase.IDLE, "No speech found")
@@ -109,7 +109,7 @@ class RecordingService : Service() {
                 postResult("Error: ${outcome.message}")
             }
             is DictateResult.Retryable -> {
-                saveForRetry(wav)
+                saveForRetry(upload)
                 DictationState.update(Phase.IDLE, "Error: ${outcome.message}. Audio saved.")
                 postResult("Error: ${outcome.message}. Audio saved for retry.")
             }
@@ -118,9 +118,10 @@ class RecordingService : Service() {
 
     /** Sends saved recordings, oldest first. Stops at the first one that still cannot be sent. */
     private fun retryPending() {
-        val files = pendingDir().listFiles { f -> f.extension == "wav" }?.sortedBy { it.name } ?: return
+        val files = pendingDir().listFiles()?.sortedBy { it.name } ?: return
         for (f in files) {
-            when (val outcome = DictationApi.dictate(this, f.readBytes())) {
+            val upload = Upload.fromFile(f) ?: continue
+            when (val outcome = DictationApi.dictate(this, upload)) {
                 is DictateResult.Ok -> {
                     f.delete()
                     if (!outcome.empty) {
@@ -134,8 +135,8 @@ class RecordingService : Service() {
         }
     }
 
-    private fun saveForRetry(wav: ByteArray) {
-        File(pendingDir().apply { mkdirs() }, "${System.currentTimeMillis()}.wav").writeBytes(wav)
+    private fun saveForRetry(upload: Upload) {
+        File(pendingDir().apply { mkdirs() }, "${System.currentTimeMillis()}.${upload.extension}").writeBytes(upload.bytes)
     }
 
     private fun pendingDir() = File(filesDir, "pending")

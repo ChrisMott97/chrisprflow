@@ -17,7 +17,7 @@ sealed interface DictateResult {
 }
 
 object DictationApi {
-    fun dictate(ctx: Context, wav: ByteArray): DictateResult {
+    fun dictate(ctx: Context, upload: Upload): DictateResult {
         val token = Settings.token(ctx)
             ?: return DictateResult.Retryable("No token set. Open the app and enter it in Settings")
         val conn = try {
@@ -30,11 +30,11 @@ object DictationApi {
             conn.connectTimeout = 10_000
             conn.readTimeout = 60_000
             conn.doOutput = true
-            conn.setFixedLengthStreamingMode(wav.size)
+            conn.setFixedLengthStreamingMode(upload.bytes.size)
             conn.setRequestProperty("Authorization", "Bearer $token")
-            conn.setRequestProperty("Content-Type", "audio/wav")
+            conn.setRequestProperty("Content-Type", upload.contentType)
             conn.setRequestProperty("X-Client", "android")
-            conn.outputStream.use { it.write(wav) }
+            conn.outputStream.use { it.write(upload.bytes) }
 
             val code = conn.responseCode
             val stream = if (code in 200..299) conn.inputStream else conn.errorStream
