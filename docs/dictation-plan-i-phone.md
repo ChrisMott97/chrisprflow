@@ -204,6 +204,21 @@ on Chris's phone.
 - Text without any spaces, such as Chinese, is cleaned whole.
 - When only some pieces fail, `cleaned` is still `true`. The contract does not cover that case.
 - Two cases were added to the prompt tests: a piece that starts with "So", and a numbered list across a join.
-- **Next:** Chris runs the prompt tests, in pieces and whole. Then the bar above decides.
+- Prompt tests on 2026-12-30, run by Chris, three runs each way, one after the other:
+
+  | | In pieces | Whole, as deployed now |
+  |---|---|---|
+  | All 35 cases | 101 of 105 | 98 of 105 |
+  | The 33 older cases | 96 of 99 | 95 of 99 |
+  | Note of 3,000 characters | 1.3 to 1.5 s | 4.5 to 4.7 s |
+  | Note of 4,900 characters | 1.5 to 3.4 s | 4.5 s |
+  | Two notes of about 2,200 characters | 1.7 to 4.2 s | 2.1 to 6.9 s |
+
+- The bar named 98 of 99, from an earlier run. The same setting got 95 of 99 this time, so the comparison is with that.
+- Three of the four failures in pieces are one sentence, "a small one, actually no a medium one", in the 3,000 character
+  note. It also failed three of three whole, and one of three in the earlier run. The fourth kept "Right so" at the start.
+- Pieces dropped nothing that whole notes kept. Whole, the "So" note lost words of its opening sentence in two of three runs.
+- Pieces use about 17% more tokens over the whole set, because the prompt is sent with every piece.
+- **Next:** deploy, with Chris's OK. To undo it: `npx wrangler rollback ebc637ed-9ea1-4afe-ba70-492e561f0808`.
 
 **I2 to I5.** Not designed.
