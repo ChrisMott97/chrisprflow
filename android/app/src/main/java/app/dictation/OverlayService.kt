@@ -125,6 +125,9 @@ class OverlayService : Service() {
                 this, 3, Intent(this, OverlayService::class.java).setAction(ACTION_WAKE), PendingIntent.FLAG_IMMUTABLE,
             )
             b.addAction(Notification.Action.Builder(null, "Bring back", wake).build())
+            // Android folds an app's notifications together, which hides the button. A group of its own
+            // prevents that on Android 14. Newer versions may still do it, so the whole row works too.
+            b.setGroup(CH_SNOOZED).setContentText("Tap to bring it back").setContentIntent(wake)
         }
         return b.build()
     }

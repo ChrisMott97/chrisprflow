@@ -303,16 +303,19 @@ on Chris's phone.
   bounce, which Chris used throughout, was not chosen explicitly. For the calm one, change `PULL` and `REBOUND` in
   `BubbleMotion`.
 - **Snooze:** drop it on the target or flick it down. It stays away for an hour, also if the app is killed. Its notification
-  says until when and has "Bring back". It comes back where it was. Off and on again in the settings also brings it back.
+  says until when. Tapping it, or its "Bring back" button, ends the snooze. It comes back where it was. Off and on again in the settings also brings it back.
   While recording, snoozing stops the recording and the note is still sent. The Quick Settings tile keeps working.
 - **Timer:** beside the bubble while recording, red for the last minute, and in the recording notification.
 - **A tick** shows when the text has arrived, and only then.
 - The window is 72 dp at rest and 120 dp while it moves, records or works, because a window takes the touches of what is
   under it. Nothing is drawn at rest.
 - 23 new unit tests, 73 in all. 13 deliberate faults were each caught.
-- On the emulator: throws, drops, "Bring back", the end of a snooze, turning the screen, and a dictation into Messages.
+- On the emulator: throws, drops, "Bring back", the end of a snooze, turning the screen, a dictation into Messages, snoozing
+  in the middle of one (the note still arrived), and the Quick Settings tile while snoozed.
 - **Found and fixed on the way:** very fast flicks were judged from where the bubble was last drawn, Android slid the window
-  about when its size changed, and after turning the screen the old size was used.
+  about when its size changed, after turning the screen the old size was used, and Android folded the snooze notification together with a result
+  notification, which hid the button. Android 17 may still fold them, so tapping the row works too.
+- The emulator itself crashed several times as sound was played into it. The app did not crash. Cause unknown.
 - **Not tested:** on Chris's phone, above all how it feels and how smoothly it runs. The emulator draws too slowly to tell.
 
 How the look was chosen:

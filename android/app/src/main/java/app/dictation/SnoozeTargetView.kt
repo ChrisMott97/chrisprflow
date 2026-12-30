@@ -6,6 +6,7 @@ import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Shader
+import android.util.TypedValue
 import android.view.View
 
 /** The circle at the bottom of the screen that a dragged bubble is dropped on. [below]: pixels under the usable area. */
@@ -20,7 +21,7 @@ class SnoozeTargetView(ctx: Context, private val below: Int) : View(ctx) {
     }
     private val label = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.WHITE
-        textSize = 13 * resources.displayMetrics.scaledDensity
+        textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 13f, resources.displayMetrics)
         textAlign = Paint.Align.CENTER
     }
     private val moon = ctx.getDrawable(R.drawable.ic_moon)!!
