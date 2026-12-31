@@ -1,14 +1,15 @@
 // Runs every case in cases.jsonl against the Anthropic API using cleanup.md.
-// Usage: node run.ts [--runs N] [--verbose] [--whole] [--thinking default|low|off]    (needs ANTHROPIC_API_KEY in the environment)
+// Usage: node run.ts [--runs N] [--verbose] [--whole] [--style] [--thinking default|low|off]    (needs ANTHROPIC_API_KEY in the environment)
 // Long cases are cleaned in pieces, as the backend does. --whole cleans them in one go, for comparing.
+// --style runs only the cases that have a style.
 import { readFileSync } from "node:fs";
 import { CONTINUED_NOTE, joinPieces, splitForCleanup } from "../backend/src/pieces.ts";
+import { finishStyle, minLengthRatio, parseStyle, type Style } from "../backend/src/style.ts";
 
 const MODEL = "claude-haiku-5-5";
 const MAX_TOKENS = 4096;
 const LONG_CASE_CHARS = 1000;
-// Same bounds as backend/src/cleanup.ts: outside these the backend discards the output.
-const MIN_LENGTH_RATIO = 0.5;
+// Same bound as backend/src/cleanup.ts: outside it, and under minLengthRatio, the backend discards the output.
 const MAX_LENGTH_RATIO = 1.5;
 // Stand-in for the list the backend builds from the synced dictionary.
 const TEST_DICTIONARY = [
@@ -22,12 +23,18 @@ interface Case {
   must_contain: string[];
   must_not_contain: string[];
   max_len?: number;
+  style?: string;
   note: string;
 }
 
 const dir = new URL(".", import.meta.url);
 const system = readFileSync(new URL("cleanup.md", dir), "utf8").replace("{{DICTIONARY}}", TEST_DICTIONARY);
-const cases: Case[] = readFileSync(new URL("cases.jsonl", dir), "utf8")
+const styleParts: Record<Style, string> = {
+  normal: "",
+  short: `\n\n${readFileSync(new URL("style-short.md", dir), "utf8")}`,
+  very_short: `\n\n${readFileSync(new URL("style-very-short.md", dir), "utf8")}`,
+};
+const allCases: Case[] = readFileSync(new URL("cases.jsonl", dir), "utf8")
   .split("\n")
   .filter((l) => l.trim())
   .map((l) => JSON.parse(l));
@@ -36,6 +43,7 @@ const args = process.argv.slice(2);
 const runs = Number(args[args.indexOf("--runs") + 1]) || 1;
 const verbose = args.includes("--verbose");
 const whole = args.includes("--whole");
+const cases = args.includes("--style") ? allCases.filter((c) => c.style) : allCases;
 
 // "default" is what backend/src/cleanup.ts sends. The others are for comparing.
 const THINKING: Record<string, object> = {
@@ -58,6 +66,8 @@ if (!apiKey) {
 // Word-boundary, case-insensitive match for must_not_contain; punctuation counts as a boundary.
 const words = (s: string) => ` ${s.toLowerCase().replace(/[^a-z0-9']+/g, " ").trim()} `;
 
+const styleOf = (c: Case) => parseStyle(c.style ?? null);
+
 function check(c: Case, out: string): string[] {
   const fails: string[] = [];
   for (const m of c.must_contain) {
@@ -67,23 +77,24 @@ function check(c: Case, out: string): string[] {
     if (words(out).includes(words(m))) fails.push(`contains ${JSON.stringify(m)}`);
   }
   if (c.max_len !== undefined && out.length > c.max_len) fails.push(`length ${out.length} > ${c.max_len}`);
-  if (out.length < c.raw.length * MIN_LENGTH_RATIO) fails.push("shorter than the backend guard allows");
+  if (out.length < c.raw.length * minLengthRatio(styleOf(c))) fails.push("shorter than the backend guard allows");
   if (out.length > c.raw.length * MAX_LENGTH_RATIO) fails.push("longer than the backend guard allows");
   return fails;
 }
 
-async function clean(raw: string) {
+async function clean(raw: string, style: Style) {
+  const prompt = system + styleParts[style];
   const start = performance.now();
   const pieces = whole ? [raw] : splitForCleanup(raw);
-  const results = await Promise.all(pieces.map((p, i) => cleanPiece(p, i === 0 ? system : system + CONTINUED_NOTE)));
+  const results = await Promise.all(pieces.map((p, i) => cleanPiece(p, i === 0 ? prompt : prompt + CONTINUED_NOTE, style)));
   return {
-    text: joinPieces(results.map((r) => r.text)),
+    text: finishStyle(joinPieces(results.map((r) => r.text)), style),
     ms: performance.now() - start,
     tokens: results.reduce((sum, r) => sum + r.tokens, 0),
   };
 }
 
-async function cleanPiece(raw: string, system: string) {
+async function cleanPiece(raw: string, system: string, style: Style) {
   const res = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: { "x-api-key": apiKey!, "anthropic-version": "2023-06-01", "content-type": "application/json" },
@@ -103,7 +114,7 @@ async function cleanPiece(raw: string, system: string) {
   };
   if (data.stop_reason !== "end_turn") throw new Error(`stopped with ${data.stop_reason}`);
   const text = (data.content ?? []).filter((b) => b.type === "text").map((b) => b.text ?? "").join("").trim();
-  if (text.length < raw.length * MIN_LENGTH_RATIO && raw.length >= LONG_CASE_CHARS / 2) throw new Error(`a piece came back too short: ${JSON.stringify(text)}`);
+  if (text.length < raw.length * minLengthRatio(style) && raw.length >= LONG_CASE_CHARS / 2) throw new Error(`a piece came back too short: ${JSON.stringify(text)}`);
   return { text, tokens: (data.usage?.input_tokens ?? 0) + (data.usage?.output_tokens ?? 0) };
 }
 
@@ -126,7 +137,7 @@ for (let run = 1; run <= runs; run++) {
   const results = await Promise.all(
     cases.map(async (c) => {
       try {
-        return { c, ...(await clean(c.raw)), error: "" };
+        return { c, ...(await clean(c.raw, styleOf(c))), error: "" };
       } catch (e) {
         return { c, text: "", ms: 0, tokens: 0, error: String(e) };
       }
