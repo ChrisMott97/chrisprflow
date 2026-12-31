@@ -19,8 +19,9 @@ import java.util.Date
 
 /**
  * Keeps the floating [Bubble] over other apps while an editable field has focus, as reported by [InsertionService], and
- * mirrors [DictationState] in it. A tap starts or stops [RecordingService]. Dropped on the target at the bottom or
- * flicked down, it is snoozed for an hour. Its notification then has a button that brings it back.
+ * mirrors [DictationState] in it. A tap starts or stops [RecordingService], and so does picking a [Style] in the menu
+ * it turns into when held. Dropped on the target at the bottom or flicked down, it is snoozed for an hour. Its
+ * notification then has a button that brings it back.
  * Having a visible overlay window is what lets this app start the microphone service from the background.
  */
 class OverlayService : Service() {
@@ -43,7 +44,7 @@ class OverlayService : Service() {
             startForeground(
                 NOTIF_ID, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE,
             )
-            bubble = Bubble(this, ::onTap, ::onSnooze)
+            bubble = Bubble(this, { startOrStop() }, ::onPick, ::onSnooze)
             DictationState.add(listener)
             Recovery.start(this) // The system restarts this service after the app died.
         }
@@ -52,13 +53,20 @@ class OverlayService : Service() {
         return START_STICKY
     }
 
-    private fun onTap() {
+    private fun onPick(style: Style) {
+        Styles.remember(this, InsertionService.app, style)
+        startOrStop(style)
+        render()
+    }
+
+    /** [picked]: the style picked for this recording. Without it, the last one picked in this app. */
+    private fun startOrStop(picked: Style? = null) {
         when (DictationState.phase) {
-            Phase.RECORDING -> RecordingService.stop(this)
+            Phase.RECORDING -> RecordingService.stop(this, picked)
             Phase.PROCESSING -> Unit
             Phase.IDLE ->
                 if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-                    RecordingService.start(this)
+                    RecordingService.start(this, picked)
                 } else {
                     startActivity(
                         Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
@@ -86,6 +94,7 @@ class OverlayService : Service() {
         if (snoozed) main.postDelayed(snoozeOver, left + 50)
         val phase = DictationState.phase
         bubble.phase(phase, DictationState.delivered)
+        bubble.style(Styles.current(this))
         // Shown only while an editable field has focus, and until a dictation in progress is finished.
         // With the accessibility service off, focus is unknown and the bubble stays up.
         bubble.show(!snoozed && (phase != Phase.IDLE || InsertionService.editableFocused != false))

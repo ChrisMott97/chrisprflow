@@ -11,11 +11,15 @@ Android dictation client. Plan: `docs/dictation-plan-d-android.md`. Real backend
   died) and `files/pending/` (sending failed), when the app starts, after each dictation, and when signal is back (`RetryJob`).
   The texts go to `files/recovered/`. Never delete a recording before its text is stored
 - Speech into the emulator: start it with `-grpc 8554` and stream PCM to `injectAudio` (`emulator/lib/emulator_controller.proto`).
+  Start the emulator without `-no-audio`, or it crashes. After a crash it waits at start for an answer about its crash report.
   Lose the signal mid-upload: `adb emu network speed gsm`, then as root `iptables -I OUTPUT -p tcp --dport 443 -j DROP`
 - Time the work left after stop on a device (debug builds): push a 16 kHz mono `sample.wav` to that same folder, then
   `adb shell am broadcast -n app.dictation/.DebugEncodeReceiver`. It logs `left_ms` (tag `Dictation`) and writes `sample.ogg`
 - The bubble: `BubbleMotion` (movement) and `BubbleLook` (animation state) are plain Kotlin with unit tests, `Ember` is the
   shader, `Bubble` has the windows, gestures and frames, and `OverlayService` decides when it shows. It draws nothing at rest
+- Writing styles: held for 0.25 s the bubble becomes a menu (`StyleMenu` moves, `StyleMenuView` draws). `Styles` remembers the last
+  pick for each app. A saved recording keeps its style in its file name, such as `1700.very_short.ogg`
+- Try the menu on the emulator with real touches: `adb shell input motionevent DOWN|MOVE|UP <x> <y>`
 - Look at any state of the bubble without recording (debug builds): `adb shell am broadcast -n app.dictation/.DebugBubbleReceiver
   --es phase RECORDING --ef level 0.15 --ei at 541` (or `PROCESSING`, or `IDLE --es text hi`)
 - Some apps hide all floating windows, for example the Contacts editor. Test in Messages. `am force-stop` also turns the
