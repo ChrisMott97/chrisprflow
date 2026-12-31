@@ -22,7 +22,7 @@ punctuated dictation does not sound like them there. They want to dictate a mess
 
 | Step | What | State |
 |---|---|---|
-| J1 | Three styles and the hold menu. Designed below | Waits on Chris |
+| J1 | Three styles and the hold menu. Designed below | Built, not released |
 | J2 | A word list from Chris's own Instagram messages | Needs its own design |
 | J3 | Learning new shortenings from what Chris types | Needs its own design |
 
@@ -134,4 +134,18 @@ How the pill is drawn, how a saved recording keeps its style, the exact prompt w
 
 ## Status
 
-**J1.** Designed 2026-12-31. Not built. Waits on Chris: this design and the contract change.
+**J1.** Built 2026-12-31 on the branch `j1-styles`. Not merged, not deployed, not on Chris's phone. Build plan:
+`dictation-plan-j1-build.md`.
+
+- Backend: all tests and the type check pass. A normal note sends exactly the prompt it sent before, and a test checks that.
+- Phone: all unit tests pass. On the Android 14 emulator, in Google Messages, with recorded speech and a stand-in server: each style
+  picked at the start and at the end, cancelling, a tap, a throw, the left side, near the top, landscape, the time limit reached
+  with the menu open, stopping from the tile with the notification shade open, and a recording made without signal that was
+  sent later in its style.
+- Changed while building: the app also counts as the same one when its text field loses focus but it is still in front.
+  Otherwise closing the keyboard while speaking would have switched a chat to normal.
+- Changed while building: the menu's window takes touches while it is open. Android makes a window that does not see-through, and
+  the names were hard to read over a chat.
+- **Not tested:** what the model writes in the two styles. Chris runs `cd prompt && node run.ts --style --runs 3`. Only the style
+  cases are needed, because the normal prompt has not changed.
+- **Not tested:** Snapchat, Instagram, and how the menu feels on Chris's phone. The emulator is too slow to judge that.
