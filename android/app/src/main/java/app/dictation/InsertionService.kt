@@ -66,11 +66,15 @@ class InsertionService : AccessibilityService() {
         main.removeCallbacks(settle)
         if (instance === this) {
             instance = null
-            setFocused(null)
+            setFocused(null, null)
         }
     }
 
-    private fun publishFocus() = setFocused(target() != null)
+    private fun publishFocus() {
+        val field = target()?.packageName?.toString()
+        val front = if (field == null) runCatching { rootInActiveWindow?.packageName?.toString() }.getOrNull() else null
+        setFocused(field != null, Styles.appAfter(front, field, app))
+    }
 
     /** The field with input focus, if it is editable and not a password field. */
     private fun target(): AccessibilityNodeInfo? {
@@ -192,11 +196,16 @@ class InsertionService : AccessibilityService() {
         @Volatile var editableFocused: Boolean? = null
             private set
 
+        /** The app that a dictation is for, see [Styles.appAfter]. Null when there is none, or the service is off. */
+        @Volatile var app: String? = null
+            private set
+
         val enabled get() = instance != null
 
-        private fun setFocused(value: Boolean?) {
-            if (editableFocused == value) return
+        private fun setFocused(value: Boolean?, inApp: String?) {
+            if (editableFocused == value && app == inApp) return
             editableFocused = value
+            app = inApp
             DictationState.update()
         }
 
