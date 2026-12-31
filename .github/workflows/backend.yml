@@ -5,8 +5,8 @@ name: backend
 on:
   push:
     branches: [main]
-    # The Worker has prompt/cleanup.md built in.
-    paths: ['backend/**', 'prompt/cleanup.md', '!backend/**.md']
+    # The Worker has these prompt files built in.
+    paths: ['backend/**', 'prompt/cleanup.md', 'prompt/style-*.md', '!backend/**.md']
   workflow_dispatch:
 
 permissions:

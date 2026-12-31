@@ -2,6 +2,7 @@ import { AsrError, transcribe } from "./asr";
 import { cleanup } from "./cleanup";
 import { cleanupDictionary, loadDictionary, whisperPrompt, type Term } from "./dictionary";
 import { saveHistory } from "./history";
+import { parseStyle } from "./style";
 import { billedSeconds, saveUsage } from "./usage";
 import { err, json, ulid } from "./http";
 import type { Env } from "./index";
@@ -68,7 +69,7 @@ export async function dictateReal(
   let outputTokens = 0;
   if (url.searchParams.get("cleanup") !== "0") {
     const t1 = Date.now();
-    const result = await cleanup(env, raw, cleanupDictionary(terms));
+    const result = await cleanup(env, raw, cleanupDictionary(terms), parseStyle(url.searchParams.get("style")));
     cleanupMs = Date.now() - t1;
     inputTokens = result.inputTokens;
     outputTokens = result.outputTokens;

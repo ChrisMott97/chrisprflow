@@ -1,5 +1,8 @@
 import cleanupPrompt from "../../prompt/cleanup.md";
+import shortPrompt from "../../prompt/style-short.md";
+import veryShortPrompt from "../../prompt/style-very-short.md";
 import { CONTINUED_NOTE, joinPieces, splitForCleanup } from "./pieces";
+import { finishStyle, minLengthRatio, type Style } from "./style";
 
 export const CLEANUP_MODEL = "claude-haiku-5-5";
 // The answer is the whole note written out again, so a longer note needs longer. Measured at about
@@ -8,12 +11,18 @@ export const CLEANUP_MODEL = "claude-haiku-5-5";
 const TIMEOUT_BASE_MS = 8000;
 const TIMEOUT_MS_PER_CHAR = 3;
 const TIMEOUT_MAX_MS = 30_000;
-export const MIN_LENGTH_RATIO = 0.5;
 export const MAX_LENGTH_RATIO = 1.5;
 // Below this many characters the lower bound is skipped: a short dictation with a
 // self-correction or heavy filler legitimately shrinks by more than half.
 export const MIN_LENGTH_CHECK_CHARS = 100;
 const MAX_TOKENS = 4096;
+
+// Added after the cleanup prompt. A normal note gets that prompt alone.
+const STYLE_PARTS: Record<Style, string> = {
+  normal: "",
+  short: `\n\n${shortPrompt}`,
+  very_short: `\n\n${veryShortPrompt}`,
+};
 
 export function cleanupTimeoutMs(rawChars: number): number {
   return Math.min(TIMEOUT_BASE_MS + TIMEOUT_MS_PER_CHAR * rawChars, TIMEOUT_MAX_MS);
@@ -35,18 +44,28 @@ export interface CleanupResult {
  * Cleans a transcript. A long one is cleaned in pieces at the same time, because the wait grows with the
  * length of the answer. A piece that fails twice keeps its raw words; only when all fail is the text null.
  */
-export async function cleanup(env: CleanupEnv, raw: string, dictionary: string): Promise<CleanupResult> {
+export async function cleanup(
+  env: CleanupEnv,
+  raw: string,
+  dictionary: string,
+  style: Style = "normal",
+): Promise<CleanupResult> {
+  const result = await cleanAll(env, raw, dictionary, style);
+  return result.text === null ? result : { ...result, text: finishStyle(result.text, style) };
+}
+
+async function cleanAll(env: CleanupEnv, raw: string, dictionary: string, style: Style): Promise<CleanupResult> {
   // A function replacer, so "$&" and friends in a term are not treated as patterns.
-  const system = cleanupPrompt.replace("{{DICTIONARY}}", () => dictionary);
+  const system = cleanupPrompt.replace("{{DICTIONARY}}", () => dictionary) + STYLE_PARTS[style];
   const pieces = splitForCleanup(raw);
-  if (pieces.length === 1) return cleanPiece(env, raw, system);
+  if (pieces.length === 1) return cleanPiece(env, raw, system, style);
 
   const results = await Promise.all(
     pieces.map(async (piece, i) => {
       const prompt = i === 0 ? system : system + CONTINUED_NOTE;
-      const first = await cleanPiece(env, piece, prompt);
+      const first = await cleanPiece(env, piece, prompt, style);
       if (first.text !== null) return first;
-      const second = await cleanPiece(env, piece, prompt);
+      const second = await cleanPiece(env, piece, prompt, style);
       return {
         text: second.text,
         inputTokens: first.inputTokens + second.inputTokens,
@@ -62,7 +81,7 @@ export async function cleanup(env: CleanupEnv, raw: string, dictionary: string):
   };
 }
 
-async function cleanPiece(env: CleanupEnv, raw: string, system: string): Promise<CleanupResult> {
+async function cleanPiece(env: CleanupEnv, raw: string, system: string, style: Style): Promise<CleanupResult> {
   const result: CleanupResult = { text: null, inputTokens: 0, outputTokens: 0 };
   try {
     const res = await fetch("https://api.anthropic.com/v1/messages", {
@@ -99,7 +118,7 @@ async function cleanPiece(env: CleanupEnv, raw: string, system: string): Promise
       .trim();
     // An empty answer is never a cleanup, even for short input.
     if (!text) return result;
-    if (raw.length >= MIN_LENGTH_CHECK_CHARS && text.length < raw.length * MIN_LENGTH_RATIO) return result;
+    if (raw.length >= MIN_LENGTH_CHECK_CHARS && text.length < raw.length * minLengthRatio(style)) return result;
     if (text.length > raw.length * MAX_LENGTH_RATIO) return result;
     result.text = text;
     return result;
