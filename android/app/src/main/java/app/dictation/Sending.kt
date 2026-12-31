@@ -17,7 +17,7 @@ object Sending {
         val first = send(upload)
         val serverFailed = first is DictateResult.Retryable && first.tryAnother
         if (!serverFailed || upload.extension == "wav") return upload to first
-        val wav = Upload.wav(pcm)
+        val wav = Upload.wav(pcm, upload.style)
         return wav to send(wav)
     }
 

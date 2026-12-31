@@ -44,8 +44,9 @@ object DictationApi {
 
     /** Gives up when the upload stands still for [stallMs]. */
     fun send(baseUrl: String, token: String, upload: Upload, stallMs: Long = STALL_MS): DictateResult {
+        val query = upload.style.api?.let { "?style=$it" }.orEmpty()
         val conn = try {
-            URL("$baseUrl/v1/dictate").openConnection() as HttpURLConnection
+            URL("$baseUrl/v1/dictate$query").openConnection() as HttpURLConnection
         } catch (e: IOException) {
             return DictateResult.Retryable(e.message ?: "bad URL", false)
         }

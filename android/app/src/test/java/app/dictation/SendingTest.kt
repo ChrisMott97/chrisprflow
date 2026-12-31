@@ -118,4 +118,13 @@ class SendingTest {
         assertEquals("No signal, and no space on the phone to save it.", Sending.notice(noNetwork, saved = false))
         assertEquals("Error: 502, and no space on the phone to save it.", Sending.notice(serverError, saved = false))
     }
+
+    @Test
+    fun theWavSentInsteadKeepsTheStyle() {
+        val styled = Upload.build(pcm, byteArrayOf(1, 2, 3), Style.VERY_SHORT)
+        val styles = mutableListOf<Style>()
+        val (kept, _) = Sending.fresh(styled, pcm) { styles += it.style; serverError }
+        assertEquals(listOf(Style.VERY_SHORT, Style.VERY_SHORT), styles)
+        assertEquals("very_short.wav", kept.fileEnd)
+    }
 }
