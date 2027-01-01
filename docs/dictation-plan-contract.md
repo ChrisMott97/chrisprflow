@@ -42,6 +42,9 @@ The only route the clients need.
 - Limits: 25 MB and 10 minutes.
 - Optional header `X-Client`: `mac` or `android`. Stored in history.
 - Optional query `?cleanup=0`: skip the cleanup step and return the raw transcript. For debugging.
+- Optional query `?style=short` or `?style=very_short`: write `text` in a shortened chat style. Left out, or any other
+
+    value: a normal cleanup. It has no effect when cleanup is skipped or fails. The mock ignores it.
 
 **Response `200`**
 
