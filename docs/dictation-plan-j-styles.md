@@ -22,7 +22,7 @@ punctuated dictation does not sound like them there. They want to dictate a mess
 
 | Step | What | State |
 |---|---|---|
-| J1 | Three styles and the hold menu. Designed below | Built, not released |
+| J1 | Three styles and the hold menu. Designed below | Released as 0.1.6 |
 | J2 | A word list from Chris's own Instagram messages | Needs its own design |
 | J3 | Learning new shortenings from what Chris types | Needs its own design |
 
@@ -135,7 +135,7 @@ How the pill is drawn, how a saved recording keeps its style, the exact prompt w
 
 ## Status
 
-**J1.** Built 2026-12-31 on the branch `j1-styles`. Not merged, not deployed, not on Chris's phone. Build plan:
+**J1.** Built 2026-12-31, merged and released on 2027-01-01: backend deployed, app 0.1.6 published. Build plan:
 `dictation-plan-j1-build.md`.
 
 - Backend: all tests and the type check pass. A normal note sends exactly the prompt it sent before, and a test checks that.
