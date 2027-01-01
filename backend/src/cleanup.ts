@@ -1,8 +1,7 @@
 import cleanupPrompt from "../../prompt/cleanup.md";
-import shortPrompt from "../../prompt/style-short.md";
-import veryShortPrompt from "../../prompt/style-very-short.md";
+import chatPrompt from "../../prompt/style-chat.md";
 import { CONTINUED_NOTE, joinPieces, splitForCleanup } from "./pieces";
-import { finishStyle, minLengthRatio, type Style } from "./style";
+import { finishStyle, lengthIsRight, type Style } from "./style";
 
 export const CLEANUP_MODEL = "claude-haiku-5-5";
 // The answer is the whole note written out again, so a longer note needs longer. Measured at about
@@ -11,18 +10,8 @@ export const CLEANUP_MODEL = "claude-haiku-5-5";
 const TIMEOUT_BASE_MS = 8000;
 const TIMEOUT_MS_PER_CHAR = 3;
 const TIMEOUT_MAX_MS = 30_000;
-export const MAX_LENGTH_RATIO = 1.5;
-// Below this many characters the lower bound is skipped: a short dictation with a
-// self-correction or heavy filler legitimately shrinks by more than half.
-export const MIN_LENGTH_CHECK_CHARS = 100;
 const MAX_TOKENS = 4096;
 
-// Added after the cleanup prompt. A normal note gets that prompt alone.
-const STYLE_PARTS: Record<Style, string> = {
-  normal: "",
-  short: `\n\n${shortPrompt}`,
-  very_short: `\n\n${veryShortPrompt}`,
-};
 
 export function cleanupTimeoutMs(rawChars: number): number {
   return Math.min(TIMEOUT_BASE_MS + TIMEOUT_MS_PER_CHAR * rawChars, TIMEOUT_MAX_MS);
@@ -56,7 +45,7 @@ export async function cleanup(
 
 async function cleanAll(env: CleanupEnv, raw: string, dictionary: string, style: Style): Promise<CleanupResult> {
   // A function replacer, so "$&" and friends in a term are not treated as patterns.
-  const system = cleanupPrompt.replace("{{DICTIONARY}}", () => dictionary) + STYLE_PARTS[style];
+  const system = cleanupPrompt.replace("{{DICTIONARY}}", () => dictionary) + (style === "normal" ? "" : `\n\n${chatPrompt}`);
   const pieces = splitForCleanup(raw);
   if (pieces.length === 1) return cleanPiece(env, raw, system, style);
 
@@ -118,8 +107,7 @@ async function cleanPiece(env: CleanupEnv, raw: string, system: string, style: S
       .trim();
     // An empty answer is never a cleanup, even for short input.
     if (!text) return result;
-    if (raw.length >= MIN_LENGTH_CHECK_CHARS && text.length < raw.length * minLengthRatio(style)) return result;
-    if (text.length > raw.length * MAX_LENGTH_RATIO) return result;
+    if (!lengthIsRight(raw, text, style)) return result;
     result.text = text;
     return result;
   } catch {

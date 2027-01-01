@@ -4,8 +4,7 @@ import { CONTINUED_NOTE } from "../src/pieces";
 import { finishStyle, parseStyle } from "../src/style";
 import worker, { type Env } from "../src/index";
 import cleanupPrompt from "../../prompt/cleanup.md";
-import shortPart from "../../prompt/style-short.md";
-import veryShortPart from "../../prompt/style-very-short.md";
+import chatPart from "../../prompt/style-chat.md";
 
 const TODAY = cleanupPrompt.replace("{{DICTIONARY}}", "Akroyd");
 const env = { ANTHROPIC_API_KEY: "a" };
@@ -43,6 +42,14 @@ describe("finishing the text", () => {
     ["Btw I'm in.", "short", "Btw I'm in"],
     ["Wait...", "short", "Wait..."],
     ["Hi Sam.", "normal", "Hi Sam."],
+    ["By the way, I don't know if I'm coming, because Sam can't.", "very_short", "btw idk if im coming bc sam cant"],
+    ["By the way, I don't know if I'm coming, because Sam can't.", "short", "Btw I don't know if I'm coming, because Sam can't"],
+    ["By the way, I don't know because it's 7 o'clock.", "normal", "By the way, I don't know because it's 7 o'clock."],
+    ["Okay, what do you mean? I said 7 o'clock.", "very_short", "ok wdym? i said 7"],
+    ["Okay, what do you mean? I said 7 o'clock.", "short", "Ok what do you mean? I said 7"],
+    ["I do not know. Because of you, by the way.", "very_short", "idk. bc of you, btw"],
+    // Without the apostrophe these would be other words.
+    ["We're late, she'll wait and it\u2019s fine.", "very_short", "we're late, she'll wait and its fine"],
   ] as const)("%s in %s is %s", (text, style, expected) => {
     expect(finishStyle(text, style)).toBe(expected);
   });
@@ -56,21 +63,18 @@ describe("cleanup in a style", () => {
     expect(prompts).toEqual([TODAY, TODAY]);
   });
 
-  it.each([["short", shortPart], ["very_short", veryShortPart]] as const)(
-    "%s adds its own part after the prompt",
-    async (style, part) => {
-      const prompts = stubAnthropic((t) => t);
-      await cleanup(env, "hi sam", "Akroyd", style);
-      expect(prompts).toEqual([`${TODAY}\n\n${part}`]);
-    },
-  );
+  it.each(["short", "very_short"] as const)("%s adds the chat part after the prompt", async (style) => {
+    const prompts = stubAnthropic((t) => t);
+    await cleanup(env, "hi sam", "Akroyd", style);
+    expect(prompts).toEqual([`${TODAY}\n\n${chatPart}`]);
+  });
 
   const long = Array.from({ length: 60 }, (_, i) => `This is Sentence number ${i} of the note.`).join(" ");
 
   it("gives the style to every piece of a long note", async () => {
     const prompts = stubAnthropic((t) => t);
     await cleanup(env, long, "Akroyd", "very_short");
-    const styled = `${TODAY}\n\n${veryShortPart}`;
+    const styled = `${TODAY}\n\n${chatPart}`;
     expect(prompts.length).toBeGreaterThan(1);
     expect(prompts[0]).toBe(styled);
     for (const later of prompts.slice(1)) expect(later).toBe(styled + CONTINUED_NOTE);
@@ -82,12 +86,26 @@ describe("cleanup in a style", () => {
     expect(text).toBe(long.toLowerCase().replace(/\.$/, ""));
   });
 
-  it("keeps a much shorter answer for a style, and refuses it for a normal note", async () => {
+  it("refuses an answer that lost half of the message, in every style", async () => {
     stubAnthropic(() => "x".repeat(80));
-    const raw = "y".repeat(200);
-    expect((await cleanup(env, raw, "", "very_short")).text).toBe("x".repeat(80));
-    expect((await cleanup(env, raw, "", "short")).text).toBe("x".repeat(80));
-    expect((await cleanup(env, raw, "")).text).toBeNull();
+    for (const style of ["normal", "short", "very_short"] as const) {
+      expect((await cleanup(env, "y".repeat(200), "", style)).text).toBeNull();
+    }
+  });
+});
+
+describe("an answer that talks about the rules", () => {
+  // Seen in the prompt tests: the message, then a discussion of the rules, then the message again.
+  it("is refused for a style, where a text never gets much longer", async () => {
+    const raw = "y".repeat(300);
+    stubAnthropic(() => `${raw}\n\nwait, check the rules: ${"z".repeat(80)}`);
+    expect((await cleanup(env, raw, "", "very_short")).text).toBeNull();
+    expect((await cleanup(env, raw, "", "short")).text).toBeNull();
+    expect((await cleanup(env, raw, "")).text).not.toBeNull();
+  });
+  it("leaves room for the full stop and line breaks of a very short one", async () => {
+    stubAnthropic(() => "Yes.");
+    expect((await cleanup(env, "yes", "", "very_short")).text).toBe("yes");
   });
 });
 

@@ -4,13 +4,11 @@
 // --style runs only the cases that have a style.
 import { readFileSync } from "node:fs";
 import { CONTINUED_NOTE, joinPieces, splitForCleanup } from "../backend/src/pieces.ts";
-import { finishStyle, minLengthRatio, parseStyle, type Style } from "../backend/src/style.ts";
+import { finishStyle, lengthIsRight, parseStyle, type Style } from "../backend/src/style.ts";
 
 const MODEL = "claude-haiku-5-5";
 const MAX_TOKENS = 4096;
 const LONG_CASE_CHARS = 1000;
-// Same bound as backend/src/cleanup.ts: outside it, and under minLengthRatio, the backend discards the output.
-const MAX_LENGTH_RATIO = 1.5;
 // Stand-in for the list the backend builds from the synced dictionary.
 const TEST_DICTIONARY = [
   "Akroyd (mis-heard as: Acroyd, Ackroyd)",
@@ -29,11 +27,7 @@ interface Case {
 
 const dir = new URL(".", import.meta.url);
 const system = readFileSync(new URL("cleanup.md", dir), "utf8").replace("{{DICTIONARY}}", TEST_DICTIONARY);
-const styleParts: Record<Style, string> = {
-  normal: "",
-  short: `\n\n${readFileSync(new URL("style-short.md", dir), "utf8")}`,
-  very_short: `\n\n${readFileSync(new URL("style-very-short.md", dir), "utf8")}`,
-};
+const chatPart = `\n\n${readFileSync(new URL("style-chat.md", dir), "utf8")}`;
 const allCases: Case[] = readFileSync(new URL("cases.jsonl", dir), "utf8")
   .split("\n")
   .filter((l) => l.trim())
@@ -77,13 +71,11 @@ function check(c: Case, out: string): string[] {
     if (words(out).includes(words(m))) fails.push(`contains ${JSON.stringify(m)}`);
   }
   if (c.max_len !== undefined && out.length > c.max_len) fails.push(`length ${out.length} > ${c.max_len}`);
-  if (out.length < c.raw.length * minLengthRatio(styleOf(c))) fails.push("shorter than the backend guard allows");
-  if (out.length > c.raw.length * MAX_LENGTH_RATIO) fails.push("longer than the backend guard allows");
   return fails;
 }
 
 async function clean(raw: string, style: Style) {
-  const prompt = system + styleParts[style];
+  const prompt = style === "normal" ? system : system + chatPart;
   const start = performance.now();
   const pieces = whole ? [raw] : splitForCleanup(raw);
   const results = await Promise.all(pieces.map((p, i) => cleanPiece(p, i === 0 ? prompt : prompt + CONTINUED_NOTE, style)));
@@ -114,7 +106,7 @@ async function cleanPiece(raw: string, system: string, style: Style) {
   };
   if (data.stop_reason !== "end_turn") throw new Error(`stopped with ${data.stop_reason}`);
   const text = (data.content ?? []).filter((b) => b.type === "text").map((b) => b.text ?? "").join("").trim();
-  if (text.length < raw.length * minLengthRatio(style) && raw.length >= LONG_CASE_CHARS / 2) throw new Error(`a piece came back too short: ${JSON.stringify(text)}`);
+  if (!lengthIsRight(raw, text, style)) throw new Error(`the backend would refuse this length: ${JSON.stringify(text)}`);
   return { text, tokens: (data.usage?.input_tokens ?? 0) + (data.usage?.output_tokens ?? 0) };
 }
 

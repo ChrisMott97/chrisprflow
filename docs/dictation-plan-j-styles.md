@@ -47,7 +47,7 @@ punctuated dictation does not sound like them there. They want to dictate a mess
 |---|---|---|
 | How to choose a style | Menu on the bubble; by app only; by person | Menu, with the last style remembered for each app. Reading the person's name off the screen would break often |
 | Menu layout | Pill, fan, dial, tried in a mock-up | Pill, opening after 0.25 s. Chris's choice |
-| Where shortening happens | In the cleanup request; a second request after it; fixed swaps on the phone | In the cleanup request. A second one adds about a second. Fixed swaps cannot tell which "like" or "because" to change |
+| Where shortening happens | In the cleanup request; a second request after it; fixed swaps on the phone | First the cleanup request, changed on 2027-01-01 to fixed swaps in the Worker after it. See Status |
 
 The mock-up: https://claude.ai/artifact/8xnbWhcZp1ZNyxfAar3jcP
 
@@ -97,10 +97,11 @@ because it goes to the app's own list and not into a chat.
 ### Backend and prompt
 
 - `POST /v1/dictate` takes `?style=short` or `?style=very_short`. Needs the contract change below.
-- **Normal sends exactly the prompt it sends today.** The other two add a style part after it, kept in its own file in `prompt/`
-  with the list of shortenings. A test checks that the normal prompt has not changed.
-- The backend makes very short text lowercase itself after cleanup, so that it never depends on the model.
-- The "too short, so something was lost" check is looser for the two styles, because they are meant to come back shorter.
+- **Normal sends exactly the prompt it sends today.** The other two add `prompt/style-chat.md` after it: few commas, digits, and
+  never an added "lol". A test checks that the normal prompt has not changed.
+- The backend makes the shortenings, drops the apostrophes and makes the text lowercase itself after cleanup, in
+  `backend/src/style.ts`, so that they never depend on the model. A new shortening is one line there.
+- For the two styles an answer that grows by more than about a tenth is refused, because the model was seen to add remarks.
 - If cleanup fails, the raw transcript is inserted, as now.
 - A long note that is cleaned in pieces gets the style in every piece.
 - `.github/workflows/backend.yml` must also deploy when the new prompt file changes.
@@ -146,6 +147,10 @@ How the pill is drawn, how a saved recording keeps its style, the exact prompt w
   Otherwise closing the keyboard while speaking would have switched a chat to normal.
 - Changed while building: the menu's window takes touches while it is open. Android makes a window that does not see-through, and
   the names were hard to read over a chat.
-- **Not tested:** what the model writes in the two styles. Chris runs `cd prompt && node run.ts --style --runs 3`. Only the style
-  cases are needed, because the normal prompt has not changed.
+- **First run of the style cases, by Chris: 28 of 36.** The model made the shortenings itself then. Three faults, all in very short:
+  it argued with itself about the apostrophe in "o'clock" and sent that too, it dropped an "okay" that was an answer, and it
+  sometimes left "by the way" in full. Changed on 2027-01-01: the shortenings, apostrophes and times moved into code, one
+  simpler prompt serves both styles, and the length check is tighter.
+- **Not tested:** the new prompt with the real model. Chris runs `cd prompt && node run.ts --style --runs 3`. Only the style cases
+  are needed, because the normal prompt has not changed.
 - **Not tested:** Snapchat, Instagram, and how the menu feels on Chris's phone. The emulator is too slow to judge that.

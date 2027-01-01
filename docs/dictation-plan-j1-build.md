@@ -10,6 +10,9 @@
 
 **Spec:** `docs/dictation-plan-j-styles.md`, section "J1".
 
+**Changed after the first prompt run (2027-01-01):** one `prompt/style-chat.md` replaced the two style files, the shortenings moved into
+`finishStyle`, and `lengthIsRight` replaced `minLengthRatio`. The reason is in the spec's Status.
+
 ## Global Constraints
 
 - Never edit `docs/dictation-plan-contract.md`. Chris has added the `?style=` line.
