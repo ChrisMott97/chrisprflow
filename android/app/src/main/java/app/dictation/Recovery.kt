@@ -32,7 +32,7 @@ object Recovery {
         val noSignal = try {
             // Not the clipboard: that can hold a newer dictation.
             Sending.saved(waiting(ctx), { DictationApi.dictate(ctx, it) }) { recording, text ->
-                Recovered.add(Recovered.dir(ctx), recording.nameWithoutExtension, text)
+                Recovered.add(Recovered.dir(ctx), Upload.nameOf(recording), text)
                 Notices.result(ctx, "Recovered: $text", Notices.nextId())
                 sent = true
             }
@@ -95,7 +95,7 @@ object Recovery {
         val tmp = File(pending, "$name.tmp")
         try {
             tmp.writeBytes(upload.bytes)
-            if (!tmp.renameTo(File(pending, "$name.${upload.extension}"))) throw IOException("cannot save the recording")
+            if (!tmp.renameTo(File(pending, "$name.${upload.fileEnd}"))) throw IOException("cannot save the recording")
         } catch (e: IOException) {
             tmp.delete()
             throw e

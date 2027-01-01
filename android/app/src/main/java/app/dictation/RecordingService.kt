@@ -34,13 +34,13 @@ class RecordingService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
-            ACTION_STOP -> finishRecording()
-            else -> startRecording()
+            ACTION_STOP -> finishRecording(styleIn(intent))
+            else -> startRecording(styleIn(intent))
         }
         return START_NOT_STICKY
     }
 
-    private fun startRecording() {
+    private fun startRecording(picked: Style?) {
         if (DictationState.phase != Phase.IDLE) return
         ensureChannel()
         startForeground(
@@ -62,12 +62,17 @@ class RecordingService : Service() {
             return
         }
         DictationState.startedAt = SystemClock.elapsedRealtime()
+        DictationState.picked = picked
         DictationState.update(Phase.RECORDING, "Recording…")
         main.postDelayed(capRunnable, MAX_RECORDING_MS)
     }
 
-    private fun finishRecording() {
+    /** [pickedNow]: the style picked to stop with. It replaces the one picked at the start. */
+    private fun finishRecording(pickedNow: Style? = null) {
         if (DictationState.phase != Phase.RECORDING) return
+        if (pickedNow != null) DictationState.picked = pickedNow
+        val style = Styles.current(this)
+        DictationState.picked = null
         val stoppedAt = SystemClock.elapsedRealtime()
         main.removeCallbacks(capRunnable)
         val pcm = recorder.stop()
@@ -85,7 +90,7 @@ class RecordingService : Service() {
         val slow = Runnable { if (copy.length() >= pcm.size) say(SLOW) }
         main.postDelayed(slow, SLOW_MS)
         worker.execute {
-            process(live, copy, pcm, stoppedAt)
+            process(live, copy, pcm, stoppedAt, style)
             main.removeCallbacks(slow)
             main.post {
                 // The next recording can already be running: it is allowed as soon as the text is in.
@@ -96,7 +101,7 @@ class RecordingService : Service() {
     }
 
     /** [copy] is the file of this recording. [stoppedAt] is when it ended, on the [SystemClock.elapsedRealtime] clock. */
-    private fun process(live: LiveRecording, copy: File, pcm: ByteArray, stoppedAt: Long) {
+    private fun process(live: LiveRecording, copy: File, pcm: ByteArray, stoppedAt: Long, style: Style) {
         val prepareStart = SystemClock.elapsedRealtime()
         val ready = live.finish(pcm)
         if (!ready.hasSpeech) {
@@ -105,7 +110,7 @@ class RecordingService : Service() {
             Notices.result(this, "No speech found")
             return
         }
-        val built = Upload.build(ready.trimmed, ready.ogg)
+        val built = Upload.build(ready.trimmed, ready.ogg, style)
         val requestStart = SystemClock.elapsedRealtime()
         val (upload, outcome) = Sending.fresh(built, ready.trimmed) { DictationApi.dictate(this, it) }
         val requestEnd = SystemClock.elapsedRealtime()
@@ -178,6 +183,7 @@ class RecordingService : Service() {
             recorder.stop()
             live?.abandon(deleteCopy = false) // Recovery sends it the next time it runs.
             active = null
+            DictationState.picked = null
         }
         if (DictationState.phase != Phase.PROCESSING) DictationState.update(Phase.IDLE)
         worker.shutdown()
@@ -218,6 +224,7 @@ class RecordingService : Service() {
 
         const val ACTION_START = "app.dictation.START"
         const val ACTION_STOP = "app.dictation.STOP"
+        private const val EXTRA_STYLE = "style"
         private const val CH_ONGOING = "ongoing"
         private const val ONGOING_ID = 1
         private const val MIN_SECONDS = 0.5
@@ -225,14 +232,19 @@ class RecordingService : Service() {
         private const val SLOW = "This is taking a while. Your note is saved on this phone."
         const val MAX_RECORDING_MS = 10 * 60 * 1000L
 
-        fun start(ctx: Context) {
-            ctx.startForegroundService(
-                Intent(ctx, RecordingService::class.java).setAction(ACTION_START),
-            )
+        /** [style]: the one picked for this recording. Without it, the last one picked in the app that is open. */
+        fun start(ctx: Context, style: Style? = null) {
+            ctx.startForegroundService(intent(ctx, ACTION_START, style))
         }
 
-        fun stop(ctx: Context) {
-            ctx.startService(Intent(ctx, RecordingService::class.java).setAction(ACTION_STOP))
+        fun stop(ctx: Context, style: Style? = null) {
+            ctx.startService(intent(ctx, ACTION_STOP, style))
         }
+
+        private fun intent(ctx: Context, action: String, style: Style?) =
+            Intent(ctx, RecordingService::class.java).setAction(action).putExtra(EXTRA_STYLE, style?.name)
+
+        private fun styleIn(intent: Intent?) =
+            intent?.getStringExtra(EXTRA_STYLE)?.let { name -> Style.entries.firstOrNull { it.name == name } }
     }
 }

@@ -21,6 +21,9 @@ object DictationState {
     @Volatile var delivered = false
         private set
 
+    /** The style picked in the menu for the recording that is running, or null. */
+    @Volatile var picked: Style? = null
+
     private val listeners = java.util.concurrent.CopyOnWriteArraySet<() -> Unit>()
 
     fun add(l: () -> Unit) { listeners.add(l) }

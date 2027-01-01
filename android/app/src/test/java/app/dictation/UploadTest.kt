@@ -49,4 +49,27 @@ class UploadTest {
         assertArrayEquals(byteArrayOf(7), ogg.bytes)
         assertNull(Upload.fromFile(file("3.tmp")))
     }
+
+    @Test
+    fun aSavedRecordingKeepsItsStyle() {
+        for ((style, name) in listOf(Style.VERY_SHORT to "1700.very_short.ogg", Style.SHORT to "1700.short.ogg")) {
+            Recovery.save(tmp.root, "1700", Upload.build(pcm, byteArrayOf(1, 2, 3), style))
+            val file = File(tmp.root, name)
+            val back = Upload.fromFile(file)!!
+            assertEquals(style, back.style)
+            assertEquals("audio/ogg", back.contentType)
+            // Its text is stored under the time it was recorded, which the app shows.
+            val texts = tmp.newFolder()
+            Recovered.add(texts, Upload.nameOf(file), "hi")
+            assertEquals(listOf(1700L), Recovered.list(texts).map { it.at })
+        }
+    }
+
+    @Test
+    fun aNormalRecordingIsNamedAsBefore() {
+        Recovery.save(tmp.root, "1700", Upload.build(pcm, byteArrayOf(1, 2, 3)))
+        assertEquals(listOf("1700.ogg"), tmp.root.list()!!.toList())
+        assertEquals(Style.NORMAL, Upload.fromFile(File(tmp.root, "1700.ogg"))!!.style)
+        assertEquals("1700", Upload.nameOf(File(tmp.root, "1700.ogg")))
+    }
 }

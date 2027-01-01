@@ -35,6 +35,7 @@ class DictationApiTest {
     }
 
     private val wav = Upload.wav(ByteArray(32_000))
+    private var firstLine = ""
 
     /** Answers one request with [code] and [body], on this computer. Waits [pauseMs] after each megabyte it reads. */
     private fun <T> server(code: Int, body: String, pauseMs: Long = 0, test: (String) -> T): T =
@@ -43,6 +44,8 @@ class DictationApiTest {
                 listening.accept().use { socket ->
                     val input = DataInputStream(socket.getInputStream().buffered())
                     var left = 0
+                    @Suppress("DEPRECATION")
+                    firstLine = input.readLine()
                     while (true) {
                         @Suppress("DEPRECATION") val header = input.readLine()
                         if (header.isEmpty()) break
@@ -101,5 +104,18 @@ class DictationApiTest {
             DictationApi.send(it, "t", big, stallMs = 500)
         }
         assertTrue("$result", result is DictateResult.Ok)
+    }
+
+    @Test
+    fun theStyleIsInTheAddress() {
+        val answer = """{"text":"hi","empty":false}"""
+        for ((style, path) in listOf(
+            Style.NORMAL to "/v1/dictate",
+            Style.SHORT to "/v1/dictate?style=short",
+            Style.VERY_SHORT to "/v1/dictate?style=very_short",
+        )) {
+            server(200, answer) { DictationApi.send(it, "t", Upload.wav(ByteArray(32_000), style)) }
+            assertEquals("POST $path HTTP/1.1", firstLine)
+        }
     }
 }
