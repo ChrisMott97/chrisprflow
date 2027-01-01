@@ -151,6 +151,6 @@ How the pill is drawn, how a saved recording keeps its style, the exact prompt w
   it argued with itself about the apostrophe in "o'clock" and sent that too, it dropped an "okay" that was an answer, and it
   sometimes left "by the way" in full. Changed on 2027-01-01: the shortenings, apostrophes and times moved into code, one
   simpler prompt serves both styles, and the length check is tighter.
-- **Not tested:** the new prompt with the real model. Chris runs `cd prompt && node run.ts --style --runs 3`. Only the style cases
-  are needed, because the normal prompt has not changed.
+- **Second run of the style cases, by Chris on 2027-01-01, with the new prompt: 39 of 39** (13 cases, three times each). The
+  median was 562 ms. The normal cases were not run again, because the normal prompt has not changed.
 - **Not tested:** Snapchat, Instagram, and how the menu feels on Chris's phone. The emulator is too slow to judge that.
