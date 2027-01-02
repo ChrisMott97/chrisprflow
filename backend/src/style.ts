@@ -17,10 +17,6 @@ const SHORTER: { said: RegExp; write: string; styles: Style[] }[] = [
   { said: /\bbecause\b/gi, write: "bc", styles: ["very_short"] },
 ];
 
-// Not "we're", "we'll", "he'll" and "she'll": without the apostrophe those are other words.
-const NO_APOSTROPHE =
-  /\b(?:(?:i|you|they|we)['’]ve|i['’](?:m|ll|d)|(?:you|they)['’]re|(?:it|that|what|he|she|let)['’]s|(?:do|ca|wo|did|does|is|was|are|have|has|could|would|should)n['’]t)\b/gi;
-
 /** The parts of a style that must not depend on the model. */
 export function finishStyle(text: string, style: Style): string {
   if (style === "normal") return text;
@@ -34,7 +30,7 @@ export function finishStyle(text: string, style: Style): string {
   out = out.replace(/(?<!\.)\.$/, "");
   if (style === "short") return out;
   // Everything lowercase but the word I, also in I'm and I'll. Not the "i" of "i.e.".
-  return out.toLowerCase().replace(/\bi\b(?!\.\w)/g, "I").replace(NO_APOSTROPHE, (word) => word.replace(/['’]/, ""));
+  return out.toLowerCase().replace(/\bi\b(?!\.\w)/g, "I");
 }
 
 // Below this many characters an answer may be any amount shorter: a short dictation with a

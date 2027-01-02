@@ -57,10 +57,10 @@ The mock-up: https://claude.ai/artifact/8xnbWhcZp1ZNyxfAar3jcP
 |---|---|
 | Normal | By the way, I don't know if I'm coming tonight because I'm shattered, lol. |
 | Short | Btw I don't know if I'm coming tonight because I'm shattered lol |
-| Very short | btw idk if Im coming tonight bc Im shattered lol |
+| Very short | btw idk if I'm coming tonight bc I'm shattered lol |
 
-- **Very short.** All lowercase, names too, except the word I. Every shortening in the list. No apostrophes in words like Im and
-  dont. Few commas.
+- **Very short.** All lowercase, names too, except the word I. Every shortening in the list. Apostrophes
+  stay. Few commas.
 - **Short.** Normal capitals and apostrophes. Only the shortenings marked for it.
 - **Both.** No full stop at the end of the message, but question marks stay. No colons or semicolons. "Lol" and "haha" stay where they were said, and
   none are added. Fillers, self-corrections, spoken lists and names from the dictionary are handled as now.
@@ -100,7 +100,7 @@ because it goes to the app's own list and not into a chat.
 - `POST /v1/dictate` takes `?style=short` or `?style=very_short`. Needs the contract change below.
 - **Normal sends exactly the prompt it sends today.** The other two add `prompt/style-chat.md` after it: few commas, digits, and
   never an added "lol". A test checks that the normal prompt has not changed.
-- The backend makes the shortenings, drops the apostrophes and makes the text lowercase itself after cleanup, in
+- The backend makes the shortenings and the lowercase itself after cleanup, in
   `backend/src/style.ts`, so that they never depend on the model. A new shortening is one line there.
 - For the two styles an answer that grows by more than about a tenth is refused, because the model was seen to add remarks.
 - If cleanup fails, the raw transcript is inserted, as now.
@@ -157,6 +157,8 @@ How the pill is drawn, how a saved recording keeps its style, the exact prompt w
 - **First use by Chris, 2027-01-02,** very short only, in Snapchat and Instagram: it mostly does well, better than expected. The
   middle style is not tried yet.
   - They always write a capital I, and never a colon or semicolon. Both are now done in `style.ts`, without a change to the prompt.
+  - They keep the apostrophes, in I'm, I'll and the rest, because their keyboard puts them in. Dropping them was a guess, and
+    that rule is gone.
   - They often type dashes where the app writes full stops, and are fine with the full stops.
   - Spoken messages come out longer than typed ones, and they do not want to send people long messages. Nothing was built for this:
     the styles change how words are written and never leave one out.

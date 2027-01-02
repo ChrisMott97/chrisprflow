@@ -42,22 +42,22 @@ describe("finishing the text", () => {
     ["Btw I'm in.", "short", "Btw I'm in"],
     ["Wait...", "short", "Wait..."],
     ["Hi Sam.", "normal", "Hi Sam."],
-    ["By the way, I don't know if I'm coming, because Sam can't.", "very_short", "btw idk if Im coming bc sam cant"],
+    ["By the way, I don't know if I'm coming, because Sam can't.", "very_short", "btw idk if I'm coming bc sam can't"],
     ["By the way, I don't know if I'm coming, because Sam can't.", "short", "Btw I don't know if I'm coming, because Sam can't"],
     ["By the way, I don't know because it's 7 o'clock.", "normal", "By the way, I don't know because it's 7 o'clock."],
     ["Okay, what do you mean? I said 7 o'clock.", "very_short", "ok wdym? I said 7"],
     ["Okay, what do you mean? I said 7 o'clock.", "short", "Ok what do you mean? I said 7"],
     ["I do not know. Because of you, by the way.", "very_short", "idk. bc of you, btw"],
-    // Without the apostrophe these would be other words.
-    ["We're late, she'll wait and it\u2019s fine.", "very_short", "we're late, she'll wait and its fine"],
+    // Chris's keyboard puts the apostrophes in, so they stay.
+    ["We're late, she'll wait and it\u2019s fine, don't worry.", "very_short", "we're late, she'll wait and it\u2019s fine, don't worry"],
     // Chris always writes a capital I.
-    ["Sam and I think I'll go, I've paid and I'd hate to miss it, i.e. I\u2019m in.", "very_short", "sam and I think Ill go, Ive paid and Id hate to miss it, i.e. Im in"],
-    ["If it's in, Ian is ill.", "very_short", "if its in, ian is ill"],
+    ["Sam and I think I'll go, I've paid and I'd hate to miss it, i.e. I\u2019m in.", "very_short", "sam and I think I'll go, I've paid and I'd hate to miss it, i.e. I\u2019m in"],
+    ["If it's in, Ian is ill.", "very_short", "if it's in, ian is ill"],
     // Chris never writes a colon or a semicolon.
-    ["Two things: milk and eggs. I'm late; the bus broke down.", "very_short", "two things, milk and eggs. Im late, the bus broke down"],
+    ["Two things: milk and eggs. I'm late; the bus broke down.", "very_short", "two things, milk and eggs. I'm late, the bus broke down"],
     ["Two things: milk and eggs. I'm late; the bus broke down.", "short", "Two things, milk and eggs. I'm late, the bus broke down"],
     ["Two things: milk; eggs.", "normal", "Two things: milk; eggs."],
-    ["I'm late; because of work.", "very_short", "Im late bc of work"],
+    ["I'm late; because of work.", "very_short", "I'm late bc of work"],
     ["We need:\n- Milk\n- Eggs", "very_short", "we need\n- milk\n- eggs"],
     ["Meet at 7:30, see https://a.b/c :)", "very_short", "meet at 7:30, see https://a.b/c :)"],
   ] as const)("%s in %s is %s", (text, style, expected) => {
