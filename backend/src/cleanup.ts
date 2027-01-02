@@ -1,5 +1,6 @@
 import cleanupPrompt from "../../prompt/cleanup.md";
 import chatPrompt from "../../prompt/style-chat.md";
+import veryShortPrompt from "../../prompt/style-very-short.md";
 import { CONTINUED_NOTE, joinPieces, splitForCleanup } from "./pieces";
 import { finishStyle, lengthIsRight, type Style } from "./style";
 
@@ -45,7 +46,10 @@ export async function cleanup(
 
 async function cleanAll(env: CleanupEnv, raw: string, dictionary: string, style: Style): Promise<CleanupResult> {
   // A function replacer, so "$&" and friends in a term are not treated as patterns.
-  const system = cleanupPrompt.replace("{{DICTIONARY}}", () => dictionary) + (style === "normal" ? "" : `\n\n${chatPrompt}`);
+  const parts = [cleanupPrompt.replace("{{DICTIONARY}}", () => dictionary)];
+  if (style !== "normal") parts.push(chatPrompt);
+  if (style === "very_short") parts.push(veryShortPrompt);
+  const system = parts.join("\n\n");
   const pieces = splitForCleanup(raw);
   if (pieces.length === 1) return cleanPiece(env, raw, system, style);
 

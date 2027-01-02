@@ -59,8 +59,8 @@ The mock-up: https://claude.ai/artifact/8xnbWhcZp1ZNyxfAar3jcP
 | Short | Btw I don't know if I'm coming tonight because I'm shattered lol |
 | Very short | btw idk if I'm coming tonight bc I'm shattered lol |
 
-- **Very short.** All lowercase, names too, except the word I. Every shortening in the list. Apostrophes
-  stay. Few commas.
+- **Very short.** A sentence starts with a small letter. Names of people, places, days and events keep their capital, and so does
+  the word I. Every shortening in the list. Apostrophes stay. Few commas.
 - **Short.** Normal capitals and apostrophes. Only the shortenings marked for it.
 - **Both.** No full stop at the end of the message, but question marks stay. No colons or semicolons. "Lol" and "haha" stay where they were said, and
   none are added. Fillers, self-corrections, spoken lists and names from the dictionary are handled as now.
@@ -72,6 +72,7 @@ The mock-up: https://claude.ai/artifact/8xnbWhcZp1ZNyxfAar3jcP
 | because | bc | as said | Chris |
 | I don't know | idk | as said | A guess, shown in the mock-up |
 | okay | ok | ok | A guess, shown in the mock-up |
+| New Year's Eve | NYE | as said | Chris, 2027-01-02 |
 
 ### The menu
 
@@ -100,8 +101,9 @@ because it goes to the app's own list and not into a chat.
 - `POST /v1/dictate` takes `?style=short` or `?style=very_short`. Needs the contract change below.
 - **Normal sends exactly the prompt it sends today.** The other two add `prompt/style-chat.md` after it: few commas, digits, and
   never an added "lol". A test checks that the normal prompt has not changed.
-- The backend makes the shortenings and the lowercase itself after cleanup, in
+- The backend makes the shortenings and the small letter of common first words itself after cleanup, in
   `backend/src/style.ts`, so that they never depend on the model. A new shortening is one line there.
+- Whether the first word of a sentence is a name is up to the model, with `prompt/style-very-short.md`, for very short only.
 - For the two styles an answer that grows by more than about a tenth is refused, because the model was seen to add remarks.
 - If cleanup fails, the raw transcript is inserted, as now.
 - A long note that is cleaned in pieces gets the style in every piece.
@@ -159,6 +161,9 @@ How the pill is drawn, how a saved recording keeps its style, the exact prompt w
   - They always write a capital I, and never a colon or semicolon. Both are now done in `style.ts`, without a change to the prompt.
   - They keep the apostrophes, in I'm, I'll and the rest, because their keyboard puts them in. Dropping them was a guess, and
     that rule is gone.
+  - Names of people and places, and short forms such as NYE, have capitals in very short too. Only the start of a sentence does not.
+    This needed a change to the prompt. **Not tested with the real model yet.**
+  - Very short is for friends, though sometimes they want to match how the friend writes. Short is for their parents, almost always.
   - They often type dashes where the app writes full stops, and are fine with the full stops.
   - Spoken messages come out longer than typed ones, and they do not want to send people long messages. Nothing was built for this:
     the styles change how words are written and never leave one out.

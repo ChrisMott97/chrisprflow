@@ -6,7 +6,7 @@ on:
   push:
     branches: [main]
     # The Worker has these prompt files built in.
-    paths: ['backend/**', 'prompt/cleanup.md', 'prompt/style-chat.md', '!backend/**.md']
+    paths: ['backend/**', 'prompt/cleanup.md', 'prompt/style-*.md', '!backend/**.md']
   workflow_dispatch:
 
 permissions:

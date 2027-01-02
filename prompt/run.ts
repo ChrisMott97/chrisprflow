@@ -28,6 +28,7 @@ interface Case {
 const dir = new URL(".", import.meta.url);
 const system = readFileSync(new URL("cleanup.md", dir), "utf8").replace("{{DICTIONARY}}", TEST_DICTIONARY);
 const chatPart = `\n\n${readFileSync(new URL("style-chat.md", dir), "utf8")}`;
+const veryShortPart = `\n\n${readFileSync(new URL("style-very-short.md", dir), "utf8")}`;
 const allCases: Case[] = readFileSync(new URL("cases.jsonl", dir), "utf8")
   .split("\n")
   .filter((l) => l.trim())
@@ -75,7 +76,7 @@ function check(c: Case, out: string): string[] {
 }
 
 async function clean(raw: string, style: Style) {
-  const prompt = style === "normal" ? system : system + chatPart;
+  const prompt = system + (style === "normal" ? "" : chatPart) + (style === "very_short" ? veryShortPart : "");
   const start = performance.now();
   const pieces = whole ? [raw] : splitForCleanup(raw);
   const results = await Promise.all(pieces.map((p, i) => cleanPiece(p, i === 0 ? prompt : prompt + CONTINUED_NOTE, style)));

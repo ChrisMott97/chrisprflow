@@ -5,6 +5,7 @@ import { finishStyle, parseStyle } from "../src/style";
 import worker, { type Env } from "../src/index";
 import cleanupPrompt from "../../prompt/cleanup.md";
 import chatPart from "../../prompt/style-chat.md";
+import veryShortPart from "../../prompt/style-very-short.md";
 
 const TODAY = cleanupPrompt.replace("{{DICTIONARY}}", "Akroyd");
 const env = { ANTHROPIC_API_KEY: "a" };
@@ -37,12 +38,12 @@ describe("style names", () => {
 
 describe("finishing the text", () => {
   it.each([
-    ["Btw Sam is IN. Ok.", "very_short", "btw sam is in. ok"],
+    ["Btw Sam is IN. Okay.", "very_short", "btw Sam is IN. ok"],
     ["Really?", "very_short", "really?"],
     ["Btw I'm in.", "short", "Btw I'm in"],
     ["Wait...", "short", "Wait..."],
     ["Hi Sam.", "normal", "Hi Sam."],
-    ["By the way, I don't know if I'm coming, because Sam can't.", "very_short", "btw idk if I'm coming bc sam can't"],
+    ["By the way, I don't know if I'm coming, because Sam can't.", "very_short", "btw idk if I'm coming bc Sam can't"],
     ["By the way, I don't know if I'm coming, because Sam can't.", "short", "Btw I don't know if I'm coming, because Sam can't"],
     ["By the way, I don't know because it's 7 o'clock.", "normal", "By the way, I don't know because it's 7 o'clock."],
     ["Okay, what do you mean? I said 7 o'clock.", "very_short", "ok wdym? I said 7"],
@@ -51,15 +52,23 @@ describe("finishing the text", () => {
     // Chris's keyboard puts the apostrophes in, so they stay.
     ["We're late, she'll wait and it\u2019s fine, don't worry.", "very_short", "we're late, she'll wait and it\u2019s fine, don't worry"],
     // Chris always writes a capital I.
-    ["Sam and I think I'll go, I've paid and I'd hate to miss it, i.e. I\u2019m in.", "very_short", "sam and I think I'll go, I've paid and I'd hate to miss it, i.e. I\u2019m in"],
-    ["If it's in, Ian is ill.", "very_short", "if it's in, ian is ill"],
+    ["Sam and I think I'll go, I've paid and I'd hate to miss it, i.e. I\u2019m in.", "very_short", "Sam and I think I'll go, I've paid and I'd hate to miss it, i.e. I\u2019m in"],
+    ["If it's in, Ian is ill.", "very_short", "if it's in, Ian is ill"],
+    // Only the start of a sentence loses its capital. The model decides what is a name. Common first words are done here too.
+    ["The train is late. It's Sam's fault. Sam's sorry. Don't wait! Will and May are in the UK.", "very_short",
+      "the train is late. it's Sam's fault. Sam's sorry. don't wait! Will and May are in the UK"],
+    ["I said so. And then\nThe end.\n- This\n- London", "very_short", "I said so. and then\nthe end.\n- this\n- London"],
+    ["i think i'll go", "very_short", "I think I'll go"],
+    ["LOL. Haha that's Sam.", "very_short", "lol. haha that's Sam"],
+    ["New Year's Eve at yours? I don't know about new years eve.", "very_short", "NYE at yours? idk about NYE"],
+    ["New Year's Eve at yours?", "short", "New Year's Eve at yours?"],
     // Chris never writes a colon or a semicolon.
-    ["Two things: milk and eggs. I'm late; the bus broke down.", "very_short", "two things, milk and eggs. I'm late, the bus broke down"],
+    ["two things: milk and eggs. I'm late; the bus broke down.", "very_short", "two things, milk and eggs. I'm late, the bus broke down"],
     ["Two things: milk and eggs. I'm late; the bus broke down.", "short", "Two things, milk and eggs. I'm late, the bus broke down"],
     ["Two things: milk; eggs.", "normal", "Two things: milk; eggs."],
     ["I'm late; because of work.", "very_short", "I'm late bc of work"],
-    ["We need:\n- Milk\n- Eggs", "very_short", "we need\n- milk\n- eggs"],
-    ["Meet at 7:30, see https://a.b/c :)", "very_short", "meet at 7:30, see https://a.b/c :)"],
+    ["We need:\n- milk\n- eggs", "very_short", "we need\n- milk\n- eggs"],
+    ["meet at 7:30, see https://a.b/c :)", "very_short", "meet at 7:30, see https://a.b/c :)"],
   ] as const)("%s in %s is %s", (text, style, expected) => {
     expect(finishStyle(text, style)).toBe(expected);
   });
@@ -73,10 +82,13 @@ describe("cleanup in a style", () => {
     expect(prompts).toEqual([TODAY, TODAY]);
   });
 
-  it.each(["short", "very_short"] as const)("%s adds the chat part after the prompt", async (style) => {
+  it.each([
+    ["short", `${TODAY}\n\n${chatPart}`],
+    ["very_short", `${TODAY}\n\n${chatPart}\n\n${veryShortPart}`],
+  ] as const)("%s adds its parts after the prompt", async (style, expected) => {
     const prompts = stubAnthropic((t) => t);
     await cleanup(env, "hi sam", "Akroyd", style);
-    expect(prompts).toEqual([`${TODAY}\n\n${chatPart}`]);
+    expect(prompts).toEqual([expected]);
   });
 
   const long = Array.from({ length: 60 }, (_, i) => `This is Sentence number ${i} of the note.`).join(" ");
@@ -84,7 +96,7 @@ describe("cleanup in a style", () => {
   it("gives the style to every piece of a long note", async () => {
     const prompts = stubAnthropic((t) => t);
     await cleanup(env, long, "Akroyd", "very_short");
-    const styled = `${TODAY}\n\n${chatPart}`;
+    const styled = `${TODAY}\n\n${chatPart}\n\n${veryShortPart}`;
     expect(prompts.length).toBeGreaterThan(1);
     expect(prompts[0]).toBe(styled);
     for (const later of prompts.slice(1)) expect(later).toBe(styled + CONTINUED_NOTE);
@@ -93,7 +105,7 @@ describe("cleanup in a style", () => {
   it("finishes a piece that kept its raw words", async () => {
     stubAnthropic((t) => (t.includes("number 0 ") ? null : t));
     const { text } = await cleanup(env, long, "", "very_short");
-    expect(text).toBe(long.toLowerCase().replace(/\.$/, ""));
+    expect(text).toBe(long.replaceAll("This", "this").replace(/\.$/, ""));
   });
 
   it("refuses an answer that lost half of the message, in every style", async () => {
@@ -146,7 +158,7 @@ describe("POST /v1/dictate?style=", () => {
   };
 
   it("writes the text in the style and leaves raw alone", async () => {
-    expect(await dictate("?style=very_short", "Btw Sam.")).toMatchObject({ text: "btw sam", raw: "By the way Sam", cleaned: true });
+    expect(await dictate("?style=very_short", "Btw Sam.")).toMatchObject({ text: "btw Sam", raw: "By the way Sam", cleaned: true });
   });
   it("is a normal cleanup without a style, or with one it does not know", async () => {
     expect((await dictate("", "By the way, Sam.")).text).toBe("By the way, Sam.");
