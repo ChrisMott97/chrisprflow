@@ -101,9 +101,10 @@ because it goes to the app's own list and not into a chat.
 - `POST /v1/dictate` takes `?style=short` or `?style=very_short`. Needs the contract change below.
 - **Normal sends exactly the prompt it sends today.** The other two add `prompt/style-chat.md` after it: few commas, digits, and
   never an added "lol". A test checks that the normal prompt has not changed.
-- The backend makes the shortenings and the small letter of common first words itself after cleanup, in
+- The backend makes the shortenings and the small first letters itself after cleanup, in
   `backend/src/style.ts`, so that they never depend on the model. A new shortening is one line there.
-- Whether the first word of a sentence is a name is up to the model, with `prompt/style-very-short.md`, for very short only.
+- Very short makes the first letter of a sentence small only if the word is in the list of ordinary words in
+  `backend/src/plain-words.ts`. Any other word may be a name and keeps its capital.
 - For the two styles an answer that grows by more than about a tenth is refused, because the model was seen to add remarks.
 - If cleanup fails, the raw transcript is inserted, as now.
 - A long note that is cleaned in pieces gets the style in every piece.
@@ -162,7 +163,11 @@ How the pill is drawn, how a saved recording keeps its style, the exact prompt w
   - They keep the apostrophes, in I'm, I'll and the rest, because their keyboard puts them in. Dropping them was a guess, and
     that rule is gone.
   - Names of people and places, and short forms such as NYE, have capitals in very short too. Only the start of a sentence does not.
-    This needed a change to the prompt. **Not tested with the real model yet.**
+    First tried with an extra prompt for very short: 45 of 51, run by Chris. It contradicted the rule to start sentences with a
+    capital, so the model argued with itself again, wrote "london", and took 5 s instead of 1 s for a long message. Taken out. The
+    prompt is the one that was already live, and the list of ordinary words does it instead. Of 1,308 first names and 23,681 proper nouns
+    in the Mac's dictionary, 18 are made small, nearly all of them ordinary words too, such as "price". A rare word keeps a
+    capital it should not have. To fix one, add it to the list.
   - Very short is for friends, though sometimes they want to match how the friend writes. Short is for their parents, almost always.
   - They often type dashes where the app writes full stops, and are fine with the full stops.
   - Spoken messages come out longer than typed ones, and they do not want to send people long messages. Nothing was built for this:

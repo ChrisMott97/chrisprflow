@@ -5,7 +5,6 @@ import { finishStyle, parseStyle } from "../src/style";
 import worker, { type Env } from "../src/index";
 import cleanupPrompt from "../../prompt/cleanup.md";
 import chatPart from "../../prompt/style-chat.md";
-import veryShortPart from "../../prompt/style-very-short.md";
 
 const TODAY = cleanupPrompt.replace("{{DICTIONARY}}", "Akroyd");
 const env = { ANTHROPIC_API_KEY: "a" };
@@ -54,11 +53,21 @@ describe("finishing the text", () => {
     // Chris always writes a capital I.
     ["Sam and I think I'll go, I've paid and I'd hate to miss it, i.e. I\u2019m in.", "very_short", "Sam and I think I'll go, I've paid and I'd hate to miss it, i.e. I\u2019m in"],
     ["If it's in, Ian is ill.", "very_short", "if it's in, Ian is ill"],
-    // Only the start of a sentence loses its capital. The model decides what is a name. Common first words are done here too.
+    // Only an ordinary word at the start of a sentence loses its capital. A word that is not on the list may be a name.
     ["The train is late. It's Sam's fault. Sam's sorry. Don't wait! Will and May are in the UK.", "very_short",
       "the train is late. it's Sam's fault. Sam's sorry. don't wait! Will and May are in the UK"],
     ["I said so. And then\nThe end.\n- This\n- London", "very_short", "I said so. and then\nthe end.\n- this\n- London"],
     ["i think i'll go", "very_short", "I think I'll go"],
+    ["Dropped my phone. Luckily it works. Priya's stuck. London was fun. Two left. Zorbing later?", "very_short",
+      "dropped my phone. luckily it works. Priya's stuck. London was fun. two left. Zorbing later?"],
+    ["Will you come? Will said no. Will's late. Hope you're ok. Hope is here. Mark the date.", "very_short",
+      "will you come? Will said no. Will's late. hope you're ok. Hope is here. mark the date"],
+    ["New York was fun. New phone. Good Friday is off. Good idea. Great I'm in.", "very_short",
+      "New York was fun. new phone. Good Friday is off. good idea. great I'm in"],
+    ["Ha ha, that's good. Ha ha ha.", "very_short", "haha, that's good. hahaha"],
+    ["Ha ha that's good.", "short", "Haha that's good"],
+    ["Ha ha that's good.", "normal", "Ha ha that's good."],
+    ["N.Y.E. at yours? I love N.Y.E.", "very_short", "NYE at yours? I love NYE"],
     ["LOL. Haha that's Sam.", "very_short", "lol. haha that's Sam"],
     ["New Year's Eve at yours? I don't know about new years eve.", "very_short", "NYE at yours? idk about NYE"],
     ["New Year's Eve at yours?", "short", "New Year's Eve at yours?"],
@@ -82,13 +91,10 @@ describe("cleanup in a style", () => {
     expect(prompts).toEqual([TODAY, TODAY]);
   });
 
-  it.each([
-    ["short", `${TODAY}\n\n${chatPart}`],
-    ["very_short", `${TODAY}\n\n${chatPart}\n\n${veryShortPart}`],
-  ] as const)("%s adds its parts after the prompt", async (style, expected) => {
+  it.each(["short", "very_short"] as const)("%s adds the chat part after the prompt", async (style) => {
     const prompts = stubAnthropic((t) => t);
     await cleanup(env, "hi sam", "Akroyd", style);
-    expect(prompts).toEqual([expected]);
+    expect(prompts).toEqual([`${TODAY}\n\n${chatPart}`]);
   });
 
   const long = Array.from({ length: 60 }, (_, i) => `This is Sentence number ${i} of the note.`).join(" ");
@@ -96,7 +102,7 @@ describe("cleanup in a style", () => {
   it("gives the style to every piece of a long note", async () => {
     const prompts = stubAnthropic((t) => t);
     await cleanup(env, long, "Akroyd", "very_short");
-    const styled = `${TODAY}\n\n${chatPart}\n\n${veryShortPart}`;
+    const styled = `${TODAY}\n\n${chatPart}`;
     expect(prompts.length).toBeGreaterThan(1);
     expect(prompts[0]).toBe(styled);
     for (const later of prompts.slice(1)) expect(later).toBe(styled + CONTINUED_NOTE);
