@@ -57,11 +57,12 @@ The mock-up: https://claude.ai/artifact/8xnbWhcZp1ZNyxfAar3jcP
 |---|---|
 | Normal | By the way, I don't know if I'm coming tonight because I'm shattered, lol. |
 | Short | Btw I don't know if I'm coming tonight because I'm shattered lol |
-| Very short | btw idk if im coming tonight bc im shattered lol |
+| Very short | btw idk if Im coming tonight bc Im shattered lol |
 
-- **Very short.** All lowercase, names too. Every shortening in the list. No apostrophes in words like im and dont. Few commas.
+- **Very short.** All lowercase, names too, except the word I. Every shortening in the list. No apostrophes in words like Im and
+  dont. Few commas.
 - **Short.** Normal capitals and apostrophes. Only the shortenings marked for it.
-- **Both.** No full stop at the end of the message, but question marks stay. "Lol" and "haha" stay where they were said, and
+- **Both.** No full stop at the end of the message, but question marks stay. No colons or semicolons. "Lol" and "haha" stay where they were said, and
   none are added. Fillers, self-corrections, spoken lists and names from the dictionary are handled as now.
 
 | Said | Very short | Short | Source |
@@ -153,4 +154,9 @@ How the pill is drawn, how a saved recording keeps its style, the exact prompt w
   simpler prompt serves both styles, and the length check is tighter.
 - **Second run of the style cases, by Chris on 2027-01-01, with the new prompt: 39 of 39** (13 cases, three times each). The
   median was 562 ms. The normal cases were not run again, because the normal prompt has not changed.
-- **Not tested:** Snapchat, Instagram, and how the menu feels on Chris's phone. The emulator is too slow to judge that.
+- **First use by Chris, 2027-01-02,** very short only, in Snapchat and Instagram: it mostly does well, better than expected. The
+  middle style is not tried yet.
+  - They always write a capital I, and never a colon or semicolon. Both are now done in `style.ts`, without a change to the prompt.
+  - They often type dashes where the app writes full stops, and are fine with the full stops.
+  - Spoken messages come out longer than typed ones, and they do not want to send people long messages. Nothing was built for this:
+    the styles change how words are written and never leave one out.

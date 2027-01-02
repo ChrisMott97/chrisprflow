@@ -25,12 +25,16 @@ const NO_APOSTROPHE =
 export function finishStyle(text: string, style: Style): string {
   if (style === "normal") return text;
   let out = text.replace(/\b(\d{1,2}) o['’]clock\b/gi, "$1");
+  // No colons or semicolons, except inside something such as 7:30, a link or :)
+  out = out.replace(/[:;](?=\s*(?:\n|$))/g, "").replace(/[:;](?=\s)/g, ",");
   if (style === "very_short") out = out.replace(/,(?= because\b)/gi, "");
   for (const { said, write, styles } of SHORTER) {
     if (styles.includes(style)) out = out.replace(said, (words) => (/^[A-Z]/.test(words) ? write[0].toUpperCase() + write.slice(1) : write));
   }
   out = out.replace(/(?<!\.)\.$/, "");
-  return style === "very_short" ? out.replace(NO_APOSTROPHE, (word) => word.replace(/['’]/, "")).toLowerCase() : out;
+  if (style === "short") return out;
+  // Everything lowercase but the word I, also in I'm and I'll. Not the "i" of "i.e.".
+  return out.toLowerCase().replace(/\bi\b(?!\.\w)/g, "I").replace(NO_APOSTROPHE, (word) => word.replace(/['’]/, ""));
 }
 
 // Below this many characters an answer may be any amount shorter: a short dictation with a
